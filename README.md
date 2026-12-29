@@ -287,9 +287,7 @@ Run the suite with:
 python -m pytest tests/ -q
 ```
 
-Verified on Windows (Python 3.14): 98 of 102 tests pass out of the box. The remaining 4 failures are environment/threading-specific and worth knowing about before running locally on Windows:
-- `tests/test_security_cli.py::test_symlink_escape_blocked` requires OS symlink creation privilege (Windows Developer Mode or elevated prompt).
-- `tests/test_server.py` (3 fixture setup errors) hits SQLite's `check_same_thread` guard when FastAPI runs synchronous endpoints in AnyIO's worker threadpool.
+Verified on Windows (Python 3.14): 101 of 102 tests pass out of the box. The single skipped/failing test on unprivileged Windows is `tests/test_security_cli.py::test_symlink_escape_blocked`, which requires OS symlink creation privilege (Windows Developer Mode or an elevated prompt). Linux CI tests Python 3.11–3.13 core (zero extras) plus Python 3.12 with full extras and benchmark reproduction.
 
 ---
 

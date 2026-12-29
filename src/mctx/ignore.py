@@ -16,6 +16,7 @@ gitignore):
 from __future__ import annotations
 
 import fnmatch
+import os
 import re
 from pathlib import Path, PurePosixPath
 
@@ -118,7 +119,7 @@ def iter_workspace_files(root: Path, rules: IgnoreRules) -> tuple[list[str], lis
     included: list[str] = []
     ignored: list[dict] = []
     root = root.resolve()
-    for dirpath, dirnames, filenames in root.walk(follow_symlinks=False):
+    for dirpath, dirnames, filenames in os.walk(root, followlinks=False):
         rel_dir = Path(dirpath).relative_to(root).as_posix()
         if rel_dir == ".":
             rel_dir = ""

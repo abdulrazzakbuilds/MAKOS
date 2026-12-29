@@ -57,43 +57,45 @@ _STATUS_BY_CODE = {
 
 
 class ArtifactRegistry:
-    """Thread-safe registry of open artifacts with per-artifact write
-    locks (single coordinated writer per artifact)."""
+    """Thread-safe registry of artifacts with per-artifact write locks
+    (single coordinated writer per artifact; fresh per-request SQLite
+    connections so FastAPI worker threads never share a connection)."""
 
     def __init__(self) -> None:
-        self._clients: dict[str, MCTXClient] = {}
+        self._paths: dict[str, Path] = {}
         self._locks: dict[str, threading.Lock] = {}
         self._guard = threading.Lock()
 
     def register_create(self, path: str, workspace: str) -> MCTXClient:
         client = MCTXClient(path)
-        client.create_workspace(workspace)
-        art = client.open()
+        try:
+            client.create_workspace(workspace)
+            artifact_id = client.open().artifact_id
+        finally:
+            client.close()
+        resolved = Path(path)
         with self._guard:
-            self._clients[art.artifact_id] = client
-            self._locks[art.artifact_id] = threading.Lock()
-        return client
+            self._paths[artifact_id] = resolved
+            self._locks[artifact_id] = threading.Lock()
+        return MCTXClient(resolved)
 
     def register(self, path: str) -> MCTXClient:
-        probe = MCTXClient(path)
-        art = probe.open(readonly=True)
-        artifact_id = art.artifact_id
-        art.close()
+        with MCTXClient(path) as probe:
+            artifact_id = probe.open(readonly=True).artifact_id
+        resolved = Path(path)
         with self._guard:
-            if artifact_id not in self._clients:
-                client = MCTXClient(path)
-                client.open()
-                self._clients[artifact_id] = client
+            if artifact_id not in self._paths:
+                self._paths[artifact_id] = resolved
                 self._locks[artifact_id] = threading.Lock()
-            return self._clients[artifact_id]
+            return MCTXClient(self._paths[artifact_id])
 
     def get(self, artifact_id: str) -> MCTXClient:
         with self._guard:
-            client = self._clients.get(artifact_id)
-        if client is None:
+            path = self._paths.get(artifact_id)
+        if path is None:
             raise InvalidArtifactError(
                 f"artifact not registered: {artifact_id}")
-        return client
+        return MCTXClient(path)
 
     def lock(self, artifact_id: str) -> threading.Lock:
         with self._guard:
@@ -101,13 +103,14 @@ class ArtifactRegistry:
 
     def list(self) -> list[dict[str, Any]]:
         with self._guard:
-            items = list(self._clients.items())
+            items = list(self._paths.items())
         out = []
-        for artifact_id, client in items:
-            stats = client.stats()
+        for artifact_id, path in items:
+            with MCTXClient(path) as client:
+                stats = client.stats()
             out.append({
                 "artifact_id": artifact_id,
-                "path": str(client.path),
+                "path": str(path),
                 "workspace": stats.get("workspace"),
                 "active_generation_id": stats.get("active_generation_id"),
             })
@@ -199,8 +202,9 @@ def create_app(*, allow_index: bool = True) -> "Any":
             if Path(body.path).exists():
                 raise InvalidArtifactError(
                     f"file already exists: {body.path}")
-            client = registry.register_create(body.path, body.workspace)
-            return {"artifact_id": client.open().artifact_id,
+            with registry.register_create(body.path, body.workspace) as client:
+                artifact_id = client.open(readonly=True).artifact_id
+            return {"artifact_id": artifact_id,
                     "path": body.path, "workspace": body.workspace}
         except MCTXError as exc:
             raise _error(exc) from exc
@@ -208,8 +212,9 @@ def create_app(*, allow_index: bool = True) -> "Any":
     @app.post("/v1/artifacts/register")
     def register_artifact(body: RegisterArtifact):
         try:
-            client = registry.register(body.path)
-            return {"artifact_id": client.open().artifact_id,
+            with registry.register(body.path) as client:
+                artifact_id = client.open(readonly=True).artifact_id
+            return {"artifact_id": artifact_id,
                     "path": body.path}
         except MCTXError as exc:
             raise _error(exc) from exc
@@ -221,7 +226,8 @@ def create_app(*, allow_index: bool = True) -> "Any":
     @app.get("/v1/artifacts/{artifact_id}/stats")
     def stats(artifact_id: str):
         try:
-            return registry.get(artifact_id).stats()
+            with registry.get(artifact_id) as client:
+                return client.stats()
         except MCTXError as exc:
             raise _error(exc) from exc
 
@@ -240,10 +246,10 @@ def create_app(*, allow_index: bool = True) -> "Any":
     def index_artifact(artifact_id: str, body: IndexRequest):
         _index_guard()
         try:
-            client = registry.get(artifact_id)
             with registry.lock(artifact_id):
-                report = client.compile(
-                    [Path(r) for r in body.roots] if body.roots else None)
+                with registry.get(artifact_id) as client:
+                    report = client.compile(
+                        [Path(r) for r in body.roots] if body.roots else None)
             return report.to_dict()
         except MCTXError as exc:
             raise _error(exc) from exc
@@ -252,10 +258,10 @@ def create_app(*, allow_index: bool = True) -> "Any":
     def refresh_artifact(artifact_id: str, body: IndexRequest):
         _index_guard()
         try:
-            client = registry.get(artifact_id)
             with registry.lock(artifact_id):
-                report = client.refresh(
-                    [Path(r) for r in body.roots] if body.roots else None)
+                with registry.get(artifact_id) as client:
+                    report = client.refresh(
+                        [Path(r) for r in body.roots] if body.roots else None)
             return report.to_dict()
         except MCTXError as exc:
             raise _error(exc) from exc
@@ -265,16 +271,16 @@ def create_app(*, allow_index: bool = True) -> "Any":
     @app.post("/v1/artifacts/{artifact_id}/retrieve")
     def retrieve(artifact_id: str, body: RetrieveRequest):
         try:
-            client = registry.get(artifact_id)
-            result = client.retrieve(
-                body.query,
-                task_type=body.task_type,
-                token_budget=body.token_budget,
-                detail_level=body.detail_level,
-                max_graph_hops=body.max_graph_hops,
-                visibilities=tuple(body.visibilities)
-                if body.visibilities else None,
-            )
+            with registry.get(artifact_id) as client:
+                result = client.retrieve(
+                    body.query,
+                    task_type=body.task_type,
+                    token_budget=body.token_budget,
+                    detail_level=body.detail_level,
+                    max_graph_hops=body.max_graph_hops,
+                    visibilities=tuple(body.visibilities)
+                    if body.visibilities else None,
+                )
             return result.to_dict()
         except MCTXError as exc:
             raise _error(exc) from exc
@@ -282,8 +288,8 @@ def create_app(*, allow_index: bool = True) -> "Any":
     @app.post("/v1/artifacts/{artifact_id}/expand")
     def expand(artifact_id: str, body: ExpandRequest):
         try:
-            client = registry.get(artifact_id)
-            result = client.expand(body.handle, body.additional_budget)
+            with registry.get(artifact_id) as client:
+                result = client.expand(body.handle, body.additional_budget)
             return result.to_dict()
         except MCTXError as exc:
             raise _error(exc) from exc
@@ -291,16 +297,17 @@ def create_app(*, allow_index: bool = True) -> "Any":
     @app.get("/v1/artifacts/{artifact_id}/sources")
     def sources(artifact_id: str, limit: int = 50, offset: int = 0):
         try:
-            art = registry.get(artifact_id).open(readonly=True)
-            rows = art._conn.execute(
-                "SELECT s.source_id, s.logical_uri, s.display_name,"
-                " s.source_kind, s.visibility_label, s.updated_at"
-                " FROM sources s WHERE s.deleted_at IS NULL"
-                " ORDER BY s.logical_uri LIMIT ? OFFSET ?",
-                (limit, offset)).fetchall()
-            total = art._conn.execute(
-                "SELECT count(*) FROM sources WHERE deleted_at IS NULL"
-            ).fetchone()[0]
+            with registry.get(artifact_id) as client:
+                art = client.open(readonly=True)
+                rows = art._conn.execute(
+                    "SELECT s.source_id, s.logical_uri, s.display_name,"
+                    " s.source_kind, s.visibility_label, s.updated_at"
+                    " FROM sources s WHERE s.deleted_at IS NULL"
+                    " ORDER BY s.logical_uri LIMIT ? OFFSET ?",
+                    (limit, offset)).fetchall()
+                total = art._conn.execute(
+                    "SELECT count(*) FROM sources WHERE deleted_at IS NULL"
+                ).fetchone()[0]
             return {"total": total, "sources": [dict(r) for r in rows]}
         except MCTXError as exc:
             raise _error(exc) from exc
@@ -308,15 +315,16 @@ def create_app(*, allow_index: bool = True) -> "Any":
     @app.get("/v1/artifacts/{artifact_id}/chunks/{chunk_id}")
     def chunk(artifact_id: str, chunk_id: str):
         try:
-            art = registry.get(artifact_id).open(readonly=True)
-            row = art._conn.execute(
-                "SELECT c.chunk_id, c.chunk_kind, c.text_content,"
-                " c.locator_json, c.content_sha256, s.logical_uri"
-                " FROM chunks c"
-                " JOIN source_revisions sr ON"
-                "  sr.source_revision_id = c.source_revision_id"
-                " JOIN sources s ON s.source_id = sr.source_id"
-                " WHERE c.chunk_id = ?", (chunk_id,)).fetchone()
+            with registry.get(artifact_id) as client:
+                art = client.open(readonly=True)
+                row = art._conn.execute(
+                    "SELECT c.chunk_id, c.chunk_kind, c.text_content,"
+                    " c.locator_json, c.content_sha256, s.logical_uri"
+                    " FROM chunks c"
+                    " JOIN source_revisions sr ON"
+                    "  sr.source_revision_id = c.source_revision_id"
+                    " JOIN sources s ON s.source_id = sr.source_id"
+                    " WHERE c.chunk_id = ?", (chunk_id,)).fetchone()
             if not row:
                 raise InvalidArtifactError(f"chunk not found: {chunk_id}")
             import json as _json

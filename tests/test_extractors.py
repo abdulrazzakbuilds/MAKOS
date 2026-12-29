@@ -241,8 +241,21 @@ def test_yaml_extractor_requires_pyyaml():
     try:
         import yaml  # noqa: F401
     except ImportError:
-        bundle = extract("app.yaml", src)
+        from mctx.extractors.base import ExtractOptions, SourceDescriptor
+        from mctx.extractors.structured import YAMLExtractor
+        extractor = YAMLExtractor()
+        assert extractor.probe(src.encode(), None, ".yaml").confidence == 0.0
+        desc = SourceDescriptor(
+            logical_uri="file:///app.yaml",
+            display_name="app.yaml",
+            source_kind="yaml",
+        )
+        bundle = extractor.extract(desc, src.encode(), ExtractOptions())
         assert bundle.status == "failed"
+        assert any(w.code == "yaml_unavailable" for w in bundle.warnings)
+        # Registry falls back cleanly to plain text when PyYAML is absent
+        fallback = extract("app.yaml", src)
+        assert fallback.extractor_id != extractor.extractor_id
         return
     bundle = extract("app.yaml", src)
     chunks = [c.text_content for c in bundle.chunks]
