@@ -13,7 +13,7 @@ authors:
     given-names: "Arthi"
 identifiers:
   - type: "version"
-    value: "0.1.0"
+    value: "0.1.1"
 repository-code: "https://github.com/abdulrazzakbuilds/MAKOS"
 abstract: "Compiles heterogeneous sources into a portable .mctx SQLite
   artifact with atomic index generations, and retrieves budgeted,

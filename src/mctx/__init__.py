@@ -15,7 +15,7 @@ See README.md for the full tour and docs/ for the specifications.
 
 from __future__ import annotations
 
-__version__ = "0.1.0"
+__version__ = "0.1.1"
 
 # format constants (re-exported for convenience)
 from .schema import APPLICATION_ID, FORMAT_VERSION, FORMAT_NAME  # noqa: F401

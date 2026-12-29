@@ -1,8 +1,10 @@
 # MAKOS — MCTX (`.mctx`) File Extension & Context Intelligence Engine
 
-[![CI](https://github.com/abdulrazzakbuilds/MAKOS/actions/workflows/ci.yml/badge.svg)](https://github.com/abdulrazzakbuilds/MAKOS/actions/workflows/ci.yml) [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE) [![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-blue.svg)](pyproject.toml) [![Release](https://img.shields.io/badge/release-v0.1.0-green.svg)](https://github.com/abdulrazzakbuilds/MAKOS/releases/tag/v0.1.0)
+[![CI](https://github.com/abdulrazzakbuilds/MAKOS/actions/workflows/ci.yml/badge.svg)](https://github.com/abdulrazzakbuilds/MAKOS/actions/workflows/ci.yml) [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE) [![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-blue.svg)](pyproject.toml) [![Release](https://img.shields.io/badge/release-v0.1.1-green.svg)](https://github.com/abdulrazzakbuilds/MAKOS/releases/tag/v0.1.1)
 
 **MCTX** (**M**AKOS **C**on**t**e**x**t Intelligence) is the **`.mctx` file extension, compiler, and retrieval engine** for **MAKOS** (Multi-Agent Knowledge Operating System).
+
+> *Companion repository: [MAKOS-Super-RAG](https://github.com/abdulrazzakbuilds/MAKOS-Super-RAG) (coordinated hybrid retrieval, Spider web acquisition, hash versioning, and standalone OctopusX reasoning adapter).*
 
 Instead of dumping an entire codebase or document folder into an AI model's context window on every prompt — or relying on lossy fixed-size chunking — MCTX compiles heterogeneous source files (code, docs, configuration, structured data) into a portable, verifiable **`.mctx` SQLite artifact** once. For every task, it retrieves the *smallest sufficient set of exact evidence* within a strict token budget, with full provenance back to the original file, revision, line range, and SHA-256 hash.
 
@@ -108,9 +110,9 @@ See [docs/SECURITY.md](docs/SECURITY.md) for the full threat model and honest li
 
 ---
 
-## Honest Status (v0.1.0)
+## Honest Status (v0.1.1)
 
-This is **v0.1.0 — a working MVP implementation of the MCTX v1.0.0 format specification**.
+This is **v0.1.1 — a working MVP implementation of the MCTX v1.0.0 format specification** (includes Python 3.11 `os.walk` compatibility, per-request SQLite connections for thread-safe FastAPI HTTP serving, and accurate benchmark task counts).
 
 **Implemented (102 tests across format, IR, extractors, compiler, retrieval, security, CLI, HTTP server, and traceability):**
 - `.mctx` SQLite artifact format, atomic generations, deep verifier (`mctx verify --deep`), hot backup, pruning, and generation diffing.
@@ -119,7 +121,7 @@ This is **v0.1.0 — a working MVP implementation of the MCTX v1.0.0 format spec
 - Four interfaces: **CLI**, **Python SDK**, **HTTP API server** (`FastAPI` extra with OpenAPI docs at `/docs` + `Dockerfile`), and **experimental MCP stdio server** (`--allow-refresh` opt-in for writes).
 - Reproducible benchmark runner comparing full-source dump, naive fixed-size chunking, and MCTX.
 
-**Deliberately not implemented in v0.1.0:**
+**Deliberately not implemented in v0.1.x:**
 - PDF / DOCX / XLSX extractors
 - Database introspection
 - Embeddings / vector search (optional/future; schema placeholder exists)
@@ -153,12 +155,12 @@ python benchmark/run_benchmark.py --output benchmark/reports/REPORT.md
 
 ## Installation
 
-### From the `v0.1.0` GitHub Release wheel (recommended)
+### From the `v0.1.1` GitHub Release wheel (recommended)
 
-Download `mctx-0.1.0-py3-none-any.whl` from the [v0.1.0 Release](https://github.com/abdulrazzakbuilds/MAKOS/releases/tag/v0.1.0), then install:
+Download `mctx-0.1.1-py3-none-any.whl` from the [v0.1.1 Release](https://github.com/abdulrazzakbuilds/MAKOS/releases/tag/v0.1.1), then install:
 
 ```bash
-pip install mctx-0.1.0-py3-none-any.whl
+pip install mctx-0.1.1-py3-none-any.whl
 ```
 
 ### From source (editable)
