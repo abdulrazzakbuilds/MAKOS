@@ -243,14 +243,19 @@ def test_yaml_extractor_requires_pyyaml():
     except ImportError:
         from mctx.extractors.base import ExtractOptions, SourceDescriptor
         from mctx.extractors.structured import YAMLExtractor
+        from mctx.hashing import sha256_bytes
+        raw = src.encode()
         extractor = YAMLExtractor()
-        assert extractor.probe(src.encode(), None, ".yaml").score == 0.0
+        assert extractor.probe(raw, None, ".yaml").score == 0.0
         desc = SourceDescriptor(
             logical_uri="file:///app.yaml",
             display_name="app.yaml",
             source_kind="yaml",
+            media_type="application/yaml",
+            sha256=sha256_bytes(raw),
+            size_bytes=len(raw),
         )
-        bundle = extractor.extract(desc, src.encode(), ExtractOptions())
+        bundle = extractor.extract(desc, raw, ExtractOptions())
         assert bundle.status == "failed"
         assert any(w.code == "yaml_unavailable" for w in bundle.warnings)
         # Registry falls back cleanly to plain text when PyYAML is absent
