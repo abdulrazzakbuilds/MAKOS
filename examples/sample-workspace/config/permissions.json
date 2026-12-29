@@ -1,0 +1,9 @@
+{
+  "roles": {
+    "admin": ["read", "write", "delete"],
+    "editor": ["read", "write"],
+    "viewer": ["read"]
+  },
+  "default_role": "viewer",
+  "token_scopes": ["profile", "orders", "billing"]
+}

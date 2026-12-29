@@ -1,0 +1,27 @@
+# Example context profile - see docs/API_SPEC.md for the full field list.
+# Profiles are declarative data; executable keys are rejected by validation.
+profile_id: authentication-debugging
+version: 1
+name: Authentication Debugging
+description: Retrieve auth code, tests and policy docs with parent context.
+source_scope:
+  include:
+    - "src/auth/**"
+    - "src/middleware/**"
+    - "tests/auth/**"
+    - "docs/**"
+retrieval:
+  task_type: debugging
+  detail_level: evidence
+  exactness: balanced
+  graph:
+    max_hops: 2
+    allowed_edges: [imports, references, tested_by, parent]
+  token_budget_default: 6000
+  include_tests: true
+  include_parent_context: true
+  include_summaries: false
+  include_exact_quotes: true
+  include_code_bodies: true
+security:
+  visibilities: [public, workspace]

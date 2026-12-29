@@ -1,0 +1,4 @@
+user_id,email,role,created_at
+u_1001,alice@example.com,admin,2026-01-04
+u_1002,bob@example.com,editor,2026-02-11
+u_1003,carol@example.com,viewer,2026-03-02

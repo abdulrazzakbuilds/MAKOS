@@ -1,0 +1,11 @@
+service:
+  name: acme-api
+  port: 8080
+  environment: production
+
+auth:
+  issuer: acme-api
+  access_ttl_seconds: 900
+  refresh_ttl_days: 14
+  key_rotation_days: 30
+  clock_skew_grace_seconds: 5

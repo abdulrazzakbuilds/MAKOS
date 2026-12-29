@@ -1,0 +1,157 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://mctx.dev/schemas/context-profile.schema.json",
+  "title": "MCTX Context Profile",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "profile_id",
+    "version",
+    "retrieval"
+  ],
+  "properties": {
+    "profile_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "version": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "name": {
+      "type": "string"
+    },
+    "source_scope": {
+      "type": "object",
+      "properties": {
+        "include": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "exclude": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "additionalProperties": false
+    },
+    "retrieval": {
+      "type": "object",
+      "required": [
+        "task_type",
+        "detail_level"
+      ],
+      "properties": {
+        "task_type": {
+          "enum": [
+            "qa",
+            "coding",
+            "debugging",
+            "review",
+            "planning",
+            "sql",
+            "research",
+            "document",
+            "workflow",
+            "custom"
+          ]
+        },
+        "detail_level": {
+          "enum": [
+            "overview",
+            "balanced",
+            "evidence",
+            "full"
+          ]
+        },
+        "exactness": {
+          "enum": [
+            "semantic",
+            "balanced",
+            "exact"
+          ]
+        },
+        "token_budget_default": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "include_tests": {
+          "type": "boolean"
+        },
+        "include_parent_context": {
+          "type": "boolean"
+        },
+        "graph": {
+          "type": "object",
+          "properties": {
+            "max_hops": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 5
+            },
+            "allowed_edges": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          },
+          "additionalProperties": false
+        }
+      },
+      "additionalProperties": false
+    },
+    "packing": {
+      "type": "object",
+      "properties": {
+        "deduplicate_overlapping_ranges": {
+          "type": "boolean"
+        },
+        "preserve_exceptions": {
+          "type": "boolean"
+        },
+        "include_exact_quotes": {
+          "type": "boolean"
+        },
+        "preserve_comments": {
+          "type": "boolean"
+        },
+        "preserve_error_paths": {
+          "type": "boolean"
+        }
+      },
+      "additionalProperties": false
+    },
+    "security": {
+      "type": "object",
+      "properties": {
+        "allow_sensitive_content": {
+          "type": "boolean"
+        },
+        "external_model_egress": {
+          "enum": [
+            "deny",
+            "allow_local_only",
+            "allow_approved_provider",
+            "require_approval",
+            "require_admin_approval"
+          ]
+        },
+        "row_data_access": {
+          "enum": [
+            "deny",
+            "approved_read_only"
+          ]
+        },
+        "credentials_in_artifact": {
+          "const": false
+        }
+      },
+      "additionalProperties": false
+    }
+  }
+}

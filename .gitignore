@@ -1,0 +1,14 @@
+__pycache__/
+*.pyc
+*.pyo
+.pytest_cache/
+.mypy_cache/
+dist/
+build/
+*.egg-info/
+*.mctx
+*.mctx-wal
+*.mctx-shm
+.venv/
+venv/
+.DS_Store

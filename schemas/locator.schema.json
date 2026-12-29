@@ -1,0 +1,87 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://mctx.dev/schemas/locator.schema.json",
+  "title": "MCTX Locator (v1, matches mctx/locator.py)",
+  "type": "object",
+  "required": ["kind"],
+  "oneOf": [
+    {
+      "properties": {
+        "kind": { "const": "file" },
+        "path": { "type": "string", "minLength": 1 }
+      },
+      "required": ["path"]
+    },
+    {
+      "properties": {
+        "kind": { "const": "text_range" },
+        "path": { "type": "string" },
+        "line_start": { "type": "integer", "minimum": 1 },
+        "line_end": { "type": "integer", "minimum": 1 },
+        "byte_start": { "type": "integer", "minimum": 0 },
+        "byte_end": { "type": "integer", "minimum": 0 },
+        "encoding": { "type": "string" }
+      },
+      "required": ["path", "line_start", "line_end"]
+    },
+    {
+      "properties": {
+        "kind": { "const": "document_section" },
+        "path": { "type": "string" },
+        "heading_path": { "type": "array", "items": { "type": "string" } },
+        "line_start": { "type": "integer", "minimum": 1 },
+        "line_end": { "type": "integer", "minimum": 1 },
+        "byte_start": { "type": "integer", "minimum": 0 },
+        "byte_end": { "type": "integer", "minimum": 0 }
+      },
+      "required": ["path", "heading_path", "line_start", "line_end"]
+    },
+    {
+      "properties": {
+        "kind": { "const": "code_symbol" },
+        "path": { "type": "string" },
+        "qualified_name": { "type": "string" },
+        "symbol_kind": { "type": "string" },
+        "line_start": { "type": "integer", "minimum": 1 },
+        "line_end": { "type": "integer", "minimum": 1 },
+        "byte_start": { "type": "integer", "minimum": 0 },
+        "byte_end": { "type": "integer", "minimum": 0 },
+        "language": { "type": "string" }
+      },
+      "required": ["path", "qualified_name", "symbol_kind", "line_start", "line_end"]
+    },
+    {
+      "properties": {
+        "kind": { "const": "json_path" },
+        "path": { "type": "string" },
+        "json_pointer": { "type": "string" }
+      },
+      "required": ["path", "json_pointer"]
+    },
+    {
+      "properties": {
+        "kind": { "const": "yaml_path" },
+        "path": { "type": "string" },
+        "yaml_path": { "type": "string" }
+      },
+      "required": ["path", "yaml_path"]
+    },
+    {
+      "properties": {
+        "kind": { "const": "toml_path" },
+        "path": { "type": "string" },
+        "toml_path": { "type": "string" }
+      },
+      "required": ["path", "toml_path"]
+    },
+    {
+      "properties": {
+        "kind": { "const": "csv_range" },
+        "path": { "type": "string" },
+        "row_start": { "type": "integer", "minimum": 1 },
+        "row_end": { "type": "integer", "minimum": 1 }
+      },
+      "required": ["path", "row_start", "row_end"]
+    }
+  ]
+}

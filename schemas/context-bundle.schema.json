@@ -1,0 +1,123 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://mctx.dev/schemas/context-bundle.schema.json",
+  "title": "MCTX Context Bundle (v1, matches mctx 0.1.0 output)",
+  "type": "object",
+  "additionalProperties": true,
+  "required": [
+    "context_id",
+    "artifact_id",
+    "generation_id",
+    "status",
+    "sufficiency_reasons",
+    "query_fingerprint",
+    "token_accounting",
+    "items",
+    "omissions",
+    "coverage",
+    "warnings"
+  ],
+  "properties": {
+    "context_id": { "type": "string" },
+    "artifact_id": { "type": "string" },
+    "generation_id": { "type": "string" },
+    "parent_context_id": { "type": "string" },
+    "expansion_of": { "type": "string" },
+    "status": {
+      "enum": ["sufficient", "partial", "insufficient", "stale", "degraded", "blocked"]
+    },
+    "sufficiency_reasons": {
+      "type": "array",
+      "items": { "type": "string" }
+    },
+    "query_fingerprint": { "type": "string" },
+    "token_accounting": {
+      "type": "object",
+      "required": ["budget", "used", "reserved", "method", "tokenizer_id"],
+      "properties": {
+        "budget": { "type": "integer", "minimum": 0 },
+        "used": { "type": "integer", "minimum": 0 },
+        "reserved": { "type": "integer", "minimum": 0 },
+        "method": { "enum": ["exact_tokenizer", "estimated"] },
+        "tokenizer_id": { "type": "string" },
+        "per_item": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["chunk_id", "token_count"],
+            "properties": {
+              "chunk_id": { "type": "string" },
+              "token_count": { "type": "integer", "minimum": 0 }
+            }
+          }
+        }
+      }
+    },
+    "items": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "chunk_id",
+          "unit_id",
+          "source_id",
+          "source_revision_id",
+          "kind",
+          "content",
+          "locator",
+          "content_sha256",
+          "derived",
+          "trust_class",
+          "retrieval_reasons"
+        ],
+        "properties": {
+          "chunk_id": { "type": "string" },
+          "unit_id": { "type": "string" },
+          "source_id": { "type": "string" },
+          "source_revision_id": { "type": "string" },
+          "title": { "type": ["string", "null"] },
+          "kind": { "type": "string" },
+          "unit_kind": { "type": "string" },
+          "source_kind": { "type": "string" },
+          "path": { "type": "string" },
+          "content": { "type": "string" },
+          "locator": { "type": "object" },
+          "content_sha256": { "type": "string", "pattern": "^[a-fA-F0-9]{64}$" },
+          "derived": { "type": "boolean" },
+          "trust_class": { "type": "string" },
+          "token_estimate": { "type": ["integer", "null"], "minimum": 0 },
+          "retrieval_reasons": { "type": "array", "items": { "type": "string" } },
+          "signals": { "type": "object" },
+          "score": { "type": "number" }
+        }
+      }
+    },
+    "omissions": {
+      "type": "object",
+      "required": ["candidate_count", "reason_counts"],
+      "properties": {
+        "candidate_count": { "type": "integer", "minimum": 0 },
+        "reason_counts": {
+          "type": "object",
+          "properties": {
+            "budget": { "type": "integer", "minimum": 0 },
+            "low_relevance": { "type": "integer", "minimum": 0 },
+            "overlap": { "type": "integer", "minimum": 0 },
+            "diversity_cap": { "type": "integer", "minimum": 0 }
+          }
+        }
+      }
+    },
+    "coverage": {
+      "type": "object",
+      "properties": {
+        "any_code_evidence": { "type": "boolean" },
+        "any_documentation": { "type": "boolean" },
+        "exact_signature_kept": { "type": "boolean" },
+        "core_omitted_for_budget": { "type": "boolean" }
+      }
+    },
+    "warnings": { "type": "array", "items": { "type": "string" } },
+    "expand_handle": { "type": ["string", "null"] }
+  }
+}

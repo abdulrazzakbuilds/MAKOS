@@ -1,0 +1,54 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "mctx"
+version = "0.1.0"
+description = "MCTX - source-traceable context compilation and retrieval for AI systems (.mctx artifact format, compiler and retrieval engine)"
+readme = "README.md"
+requires-python = ">=3.11"
+license = { text = "MIT" }
+authors = [{ name = "MAKOS / MCTX Project" }]
+keywords = [
+    "context-engineering", "retrieval", "llm", "agents", "rag",
+    "token-budget", "provenance", "sqlite", "mcp", "makos",
+]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Intended Audience :: Developers",
+    "License :: OSI Approved :: MIT License",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Topic :: Scientific/Engineering :: Information Analysis",
+    "Topic :: Software Development :: Documentation",
+    "Topic :: Text Processing :: Indexing",
+]
+# Core has ZERO required dependencies: Python stdlib only (sqlite3, json,
+# hashlib, argparse, ast, csv, tomllib, unicodedata, hmac, ...).
+# Optional extras enable additional capability and are never required for
+# deterministic local operation (see README "Dependencies and honesty").
+[project.optional-dependencies]
+yaml = ["PyYAML>=6.0"]
+exact_tokens = ["tiktoken>=0.7"]
+server = ["fastapi>=0.110", "uvicorn>=0.29"]
+dev = ["pytest>=8.0", "PyYAML>=6.0", "tiktoken>=0.7",
+        "fastapi>=0.110", "uvicorn>=0.29", "httpx>=0.27"]
+
+[project.scripts]
+mctx = "mctx.cli:main"
+
+[project.urls]
+Homepage = "https://github.com/abdulrazzakbuilds/MAKOS"
+Documentation = "https://github.com/abdulrazzakbuilds/MAKOS/tree/main/docs"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+mctx = ["py.typed", "schemas/*.json"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"

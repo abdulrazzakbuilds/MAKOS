@@ -1,0 +1,14 @@
+MCTX — MAKOS Context Intelligence
+Copyright 2026 MAKOS / MCTX Project. Distributed under the MIT License.
+
+This project implements the MCTX v1.0.0 format and engine from the
+"MCTX Engineering Package v1.0" design baseline (PRD & System Architecture,
+MCTX-PRD-ARCH-001). No third-party source code is incorporated. The Python
+standard library is the only runtime dependency of the core; optional extras
+(PyYAML, tiktoken) are user-installed and remain under their own licenses
+(MIT / Apache-2.0 respectively).
+
+Reference standards informing the design (not vendored): SQLite/FTS5
+(public domain), Tree-sitter (design reference for the code-extractor
+upgrade path), JSON Schema 2020-12, Model Context Protocol (integration
+adapter only).

@@ -1,0 +1,45 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  core:
+    # Zero-dependency core must pass on all supported Python versions
+    name: core tests (py${{ matrix.python-version }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.11", "3.12", "3.13"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+      - name: Install (no extras)
+        run: pip install -e .
+      - name: Test suite
+        run: python -m pytest tests/ -q
+      - name: CLI smoke (init/index/verify on sample workspace)
+        run: |
+          mctx --version
+          mctx init ci --output /tmp/ci.mctx --json
+          mctx index /tmp/ci.mctx examples/sample-workspace --json
+          mctx verify /tmp/ci.mctx --deep --json
+
+  dev:
+    # Full extras: YAML sources, exact tokenizer, benchmark reproduction
+    name: dev extras + benchmark
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -e ".[dev]"
+      - run: python -m pytest tests/ -q
+      - name: Benchmark reproduces
+        run: python benchmark/run_benchmark.py --output /tmp/REPORT.md

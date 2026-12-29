@@ -1,0 +1,698 @@
+% MCTX: Academic paper (IEEE conference format)
+% Build:  tectonic paper.tex
+%
+% NOTE FOR THE AUTHORS: add your email addresses / student IDs in the
+% \thanks{} block below before camera-ready submission.
+\documentclass[conference]{IEEEtran}
+\usepackage{cite}
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,shapes.geometric}
+\usepackage[hidelinks]{hyperref}
+
+\begin{document}
+
+\title{MCTX: Source-Traceable Context Compilation and Token-Budgeted
+Evidence Retrieval for Multi-Agent Knowledge Systems}
+
+\author{\IEEEauthorblockN{Mohammed AbdulRazzak\IEEEauthorrefmark{1},
+Naga Jaideep Chowdary\IEEEauthorrefmark{2},
+Manas Gupta\IEEEauthorrefmark{3}, and
+Rathod Arthi\IEEEauthorrefmark{4}}
+\IEEEauthorblockA{MAKOS Team --- Final-Year Major Academic Project\\
+Mahatma Gandhi Institute of Science and Technology (MGIT), Hyderabad, India}
+\thanks{This work was carried out by the MAKOS team as the final-year
+major academic project at Mahatma Gandhi Institute of Science and
+Technology, as part of the MAKOS (Multi-Agent Knowledge Operating System)
+project. The implementation, test suite, benchmark, and all reported
+numbers are available in the public MCTX repository.
+\textit{(Authors: add emails/IDs here.)}}}
+
+\maketitle
+
+\begin{abstract}
+AI agents operating over large enterprise corpora face a recurring
+dilemma: submitting entire document collections to a large language model
+(LLM) wastes context and money, while conventional chunk-based retrieval
+destroys structure, provenance, and precision. We present \textbf{MCTX}, a
+source-traceable context-compilation and retrieval system built as the
+context-intelligence layer of MAKOS, a Multi-Agent Knowledge Operating
+System. MCTX compiles heterogeneous sources (code, documentation,
+configuration, and data files) once into a portable, versioned
+\texttt{.mctx} artifact---a SQLite database with an atomic
+index-generation model, deterministic content-derived identities, and a
+full-text index with a compound-identifier shadow that keeps words inside
+identifiers such as \texttt{key\_rotation\_days} searchable---and then
+answers each task by retrieving the smallest sufficient set of
+\emph{exact} evidence under a caller-supplied token budget. Every returned
+item carries an immutable source revision, a SHA-256 content hash, and a
+structured locator (file, lines, or key path), making every model answer
+auditable to the byte level; queries the corpus cannot ground return an
+explicit \emph{insufficient} verdict rather than a bundle of stragglers.
+On a 46-source reference benchmark with twelve tasks, MCTX reduced input
+tokens by \textbf{84.8\%} versus a full-source baseline and
+\textbf{41.9\%} versus a naive chunk-plus-BM25 baseline while achieving
+\textbf{1.00} path-level evidence recall (the naive baseline reaches only
+0.95, losing evidence under the same budgets). An ablation shows rank-only
+fusion reaches 0.85 recall; stopword-filtered terms raise it to 0.95; the
+term-coverage signal with a packer relevance gate reaches 1.00. The
+implementation (dependency-free Python core, 101 passing tests, HTTP and
+MCP interfaces, reproducible benchmark) is released for community
+adoption, and its engineering decisions---including three determinism
+defects found and fixed via cross-process differential testing, and four
+retrieval failures found by the labelled benchmark---are documented as
+architecture decision records.
+\end{abstract}
+
+\begin{IEEEkeywords}
+context engineering, retrieval-augmented generation, token efficiency,
+provenance, software agents, knowledge compilation, SQLite, LLM systems
+\end{IEEEkeywords}
+
+\section{Introduction}
+Large language models are increasingly deployed as \emph{agents} that
+reason over an organization's own material: repositories, policies,
+configurations, and datasets. The dominant integration pattern---pasting
+or retrieving raw text into the model's context window---exhibits five
+recurring failures. First, \textbf{context waste}: unrelated material
+consumes the window and the budget. Second, \textbf{structural loss}:
+chunking flattens headings, symbols, tables, and relationships into
+interchangeable text fragments. Third, \textbf{poor traceability}:
+statements produced by the model cannot be tied back to exact source
+revisions, which is unacceptable in regulated settings. Fourth,
+\textbf{staleness}: indexes and summaries silently diverge from edited
+sources. Fifth, \textbf{uncontrolled exposure}: retrieval pipelines can
+leak secrets or restricted documents into external model requests.
+
+These failures are not independent; they stem from treating context as an
+afterthought of prompting rather than an engineered artifact. MCTX
+(MAKOS Context Intelligence) addresses them as a systems problem. Its
+premise is that an organization's knowledge should be \emph{compiled}
+once into a durable, queryable, versioned artifact, and that each AI task
+should receive a \emph{budgeted, provenance-complete evidence package}
+rather than a dump or a bag of chunks.
+
+\subsection{Contributions}
+\begin{enumerate}
+\item \textbf{A portable context artifact format} (\texttt{.mctx} v1.0.0):
+a standard SQLite database carrying immutable source revisions, semantic
+units, typed symbols, relationship edges, a full-text (FTS5) index, and
+an \emph{atomic index-generation} model in which readers never observe a
+partially built index.
+\item \textbf{A deterministic, provenance-preserving compiler}: content
+hashes and UUIDv5 identity recipes make re-ingestion idempotent and
+incremental; extraction provenance is honest by construction---exact AST
+parsing for Python, a structural heuristic scanner for TypeScript/
+JavaScript whose every output is labeled with sub-1.0 confidence.
+\item \textbf{A hybrid, budget-accountable retrieval engine}: exact,
+lexical, and structural channels fused by reciprocal rank fusion (RRF)
+plus a stemmed term-coverage signal; a packer relevance gate that removes
+one-term stragglers; bounded graph expansion over imports and test
+relationships; a token packer that counts the \emph{complete serialized
+envelope}; and semantic insufficiency detection that refuses to fabricate
+compact answers.
+\item \textbf{A full application surface for agents and services}: CLI,
+Python SDK, an HTTP API (FastAPI, OpenAPI), and an MCP server with a
+separately-permissioned refresh tool---all sharing one artifact format.
+\item \textbf{A reproducible evaluation with baselines}: against
+full-source and naive chunk-plus-BM25 baselines on a labelled reference
+corpus, with savings and evidence recall always reported together, plus
+an ablation isolating each ranking signal and a benchmark that hard-fails
+on indexer errors.
+\item \textbf{An engineering honesty discipline}: sufficiency states,
+explicit token-count labeling (estimated vs.\ exact), a security gate for
+credential material, and architecture decision records (ADRs) documenting
+every trade-off---including defects we found in our own system and fixed
+(determinism leaks, duplicate identities, unreachable evidence).
+\end{enumerate}
+
+MCTX is the context layer of MAKOS, a Multi-Agent Knowledge Operating
+System, and is released as an installable, dependency-free Python package
+with CLI, SDK, HTTP, and MCP interfaces.
+
+\section{Background and Related Work}
+
+\subsection{Retrieval-Augmented Generation and Its Failure Modes}
+Retrieval-augmented generation (RAG) \cite{lewis2020rag} grounds LLM
+generation in retrieved passages. Production RAG typically splits
+documents into fixed-size overlapping chunks and retrieves by lexical
+(BM25 \cite{robertson2009bm25}) or dense similarity \cite{karpukhin2020dpr}.
+This pipeline is effective for open-domain question answering but weak
+for structured corpora: chunk boundaries ignore symbols and sections;
+rank-order fusion of multiple retrievers \cite{cormack2009rrf} is a strong
+baseline we build upon. ``Lost in the middle'' \cite{liu2024lost} shows
+that models use long contexts unevenly, motivating \emph{smaller, better
+targeted} evidence packages rather than ever-larger windows.
+
+\subsection{Context Engineering for Agents}
+Agent frameworks increasingly treat context construction as an explicit
+engineering activity. The Model Context Protocol (MCP) \cite{mcp2024}
+standardizes how hosts expose tools and resources to models; MCTX
+follows its recommendation that context providers expose narrow,
+read-focused tools and treats MCP strictly as an integration adapter,
+never as storage semantics. Code-intelligence tooling (tree-sitter
+\cite{treesitter}, SCIP \cite{scip}) demonstrates the value of
+\emph{structural} extraction of source code; MCTX's extractor contract
+is designed so a tree-sitter backend can replace its heuristic
+TypeScript/JavaScript scanner without any format change.
+
+\subsection{LLM Security and Untrusted Content}
+An agent's retrieved context is an attack surface. Prompt injection
+\cite{perez2022ignore} and the broader LLM threat landscape
+\cite{owasp2025llm} are studied extensively; Wang and Li \cite{wang2026llmsec}
+propose unsupervised anomaly detection and reinforcement-learned runtime
+defense against jailbreaking and multi-modal implicit attacks. MCTX
+contributes complementary, deterministic defenses on the \emph{context}
+side of that problem: retrieved content is labeled as untrusted data in
+every serialized envelope, source content is never executed, full-text
+queries are injection-safe by construction, and an ingestion gate blocks
+credential material before it can ever reach a model. These are
+necessary-but-not-sufficient measures alongside runtime defenses
+\cite{wang2026llmsec}, and MCTX's per-item provenance gives auditors the
+artifact-level trail that runtime systems assume.
+
+\subsection{Tokenization and Accounting}
+Subword tokenization \cite{sennrich2016bpe} makes ``token count'' a
+model-specific quantity. MCTX therefore treats counting as a
+\emph{labeled} measurement: an exact tokenizer adapter when one is
+configured, otherwise a conservative estimator explicitly reported as
+\texttt{estimated}---never a silent guess.
+
+\section{Problem Statement and System Model}
+
+Let a workspace $W$ contain sources $S=\{s_1,\dots,s_n\}$, where each
+source is a byte sequence with a stable logical URI. A \emph{task} is a
+query $q$ with type $t$, a token budget $B$, and a visibility set $V$
+(the source classes the caller may see). The objective is to return a
+serialized context bundle $E$ (an ``envelope'') such that:
+
+\begin{enumerate}
+\item \textbf{Budget:} $\mathrm{tokens}(E) \le B - m$, where $m$ is a
+safety margin, and $\mathrm{tokens}(\cdot)$ counts the \emph{entire}
+envelope---headers, metadata, separators, and content.
+\item \textbf{Evidence recall:} $E$ contains the evidence units a
+careful reader would judge necessary for $q$ (measured here against
+labelled must-have sources).
+\item \textbf{Provenance:} every item in $E$ resolves to an immutable
+source revision $r$, a content hash $h$, and a structured locator $\ell$
+(file and line range, key path, or table rows).
+\item \textbf{Authorization:} no item whose source lies outside $V$
+appears in $E$---nor in its snippets, counts, or omission metadata.
+\item \textbf{Sufficiency honesty:} when the evidence required for a
+grounded answer is absent---no candidates at all, or none matching
+enough of the query's discriminative terms---the system returns an
+explicit \texttt{insufficient} state instead of padding.
+\end{enumerate}
+
+Conditions 1--4 are enforced structurally and verified by tests;
+condition 5 spans design and evaluation. The central tension is 1
+versus 2: minimizing tokens is easy (return nothing); the engineering
+problem is maximizing evidence utility under a hard envelope budget while
+preserving provenance and authorization.
+
+\section{System Architecture}
+
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}[
+  node distance=2.6mm and 2.8mm,
+  box/.style={draw, rounded corners=1pt, fill=blue!6,
+    font=\tiny, inner sep=2.5pt, align=center, minimum height=7mm},
+  store/.style={draw, cylinder, shape border rotate=90, aspect=0.3,
+    draw=black!70, font=\tiny, inner sep=1pt, minimum width=17mm,
+    minimum height=8mm, align=center},
+  arr/.style={-{Stealth[length=1.4mm]}, thin}]
+\node[box] (src) {Sources\\code / docs / config / data};
+\node[box, right=of src] (gate) {Security\\gate};
+\node[box, right=of gate] (ext) {Extractors\\AST + heuristic};
+\node[box, right=of ext] (ir) {Canonical\\IR};
+\node[store, below=9mm of ir] (art) {\textbf{.mctx} artifact};
+\node[box, below=9mm of src] (comp) {Compiler\\atomic generations};
+\node[box, below=5mm of gate] (chan) {Channels\\exact / BM25 / structural};
+\node[box, below=5mm of ext] (fuse) {RRF + coverage\\+ graph expansion};
+\node[box, below=5mm of ir] (pack) {Gate + packer\\envelope accounting};
+\node[box, below=8mm of art] (sdk) {CLI / SDK / HTTP / MCP};
+\draw[arr] (src) -- (gate);
+\draw[arr] (gate) -- (ext);
+\draw[arr] (ext) -- (ir);
+\draw[arr] (ir) -- (comp);
+\draw[arr] (comp) -- (art);
+\draw[arr] (art) -- (chan);
+\draw[arr] (chan) -- (fuse);
+\draw[arr] (fuse) -- (pack);
+\draw[arr] (pack) -- (sdk);
+\end{tikzpicture}
+\caption{MCTX pipeline: compile once (top), retrieve per task (bottom).
+Every arrow into the artifact is transactional; every arrow out is
+visibility-filtered.}
+\label{fig:arch}
+\end{figure}
+
+Fig.~\ref{fig:arch} shows the two halves of the system: a
+\emph{compiler} that turns sources into a durable artifact, and a
+\emph{retrieval engine} that turns a task into a budgeted evidence
+envelope, fronted by CLI, SDK, HTTP, and MCP interfaces.
+
+\subsection{The \texttt{.mctx} Artifact}
+The artifact is a standard SQLite database identified by
+\texttt{application\_id} \texttt{0x4D435458} (``MCTX'') and a schema
+\texttt{user\_version}. Its relational model separates durable evidence
+(sources, immutable revisions, units, chunks, symbols, edges, facts) from
+derived knowledge (summaries, embeddings---schema present, unused in
+v1), and from generation control. Deterministic identity is central:
+\begin{align}
+\mathrm{rev}(s) &= \mathrm{uuid5}\big(\mathrm{sha256}(s_{id} \,\|\, h_{c}
+  \,\|\, e_{id} \,\|\, e_{ver} \,\|\, f_{cfg})\big), \label{eq:rev}\\
+\mathrm{chk} &= \mathrm{uuid5}\big(\mathrm{sha256}(\mathrm{rev} \,\|\, e_{id}
+  \,\|\, e_{ver} \,\|\, \ell_{json} \,\|\, h_{c})\big), \label{eq:chunk}
+\end{align}
+where $h_c$ is the SHA-256 of exact content, $e$ the extractor identity,
+$f_{cfg}$ its configuration fingerprint, and $\ell_{json}$ the canonical
+locator. Because identities are pure functions of content and
+configuration, re-ingesting unchanged sources is a no-op (idempotency),
+and any change produces new immutable revisions while old ones remain
+queryable through their generations.
+
+\subsection{Atomic Index Generations}
+A \emph{generation} is an immutable snapshot mapping each source to the
+revision visible in it. Compilation runs discovery, gating,
+fingerprinting, extraction, and IR validation \emph{outside} any write
+transaction; then a single \texttt{BEGIN IMMEDIATE} transaction persists
+new revisions, units, chunks, symbols, edges, and FTS rows, inserts the
+new generation and its members, runs integrity validation (member
+counts, FTS coverage, foreign keys, orphans), retires the previous
+generation, and flips the single \texttt{active\_generation\_id} pointer.
+A crash at any point rolls back completely; readers observe either the
+previous or the next complete generation, never a mixture. Failure
+injection tests verify this property.
+
+\subsection{Extractors and Provenance Honesty}
+Nine extractors cover text, Markdown (sections with heading paths,
+tables, fenced code, front matter), JSON, YAML, TOML, CSV (explicit
+header detection with confidence), Python, and TypeScript/JavaScript.
+Python parsing uses the standard library AST: signatures, docstrings as
+linked units, constants, imports, and exports carry exact line/byte
+locators and confidence 1.0. The TS/JS extractor is a
+string/comment-aware structural scanner---not a compiler---and every
+unit it emits is marked \texttt{parser\_heuristic} with confidence
+below 1.0, a standing warning travels with retrieval results, and
+\texttt{parse\_coverage} reports the fraction of top-level statements
+classified (const/let/var declarations, functions, classes, methods,
+interfaces, types, enums, imports are classified; nested functions are
+not). This honesty-first design lets consumers weigh the evidence and
+defines a clean upgrade path: a tree-sitter extractor registers under a
+new identity, and revision identity causes automatic, clean
+re-extraction.
+
+\subsection{Making Identifiers Searchable}
+FTS5's unicode61 tokenizer treats \texttt{key\_rotation\_days} as a
+single token, so the word \emph{rotation} inside compound identifiers is
+unreachable by lexical search---on our benchmark this made the
+\texttt{app.yaml} evidence structurally unfindable for a query about
+key rotation. The compiler therefore indexes each FTS column as the
+exact text followed by a \emph{compound-split shadow copy} (identifier
+separators replaced by spaces). Exact-phrase matching on the original
+is unchanged; the relational \texttt{chunks} table always stores exact
+evidence text. This index-time measure is documented in the format
+specification as part of the FTS mapping.
+
+\subsection{Retrieval, Ranking, and the Relevance Gate}
+Query normalization extracts terms (with stopword removal), quoted
+phrases, identifiers, and paths; the FTS5 MATCH expression
+phrase-quotes every term, making it injection-safe by construction.
+Three channels run in parallel---exact (symbol/qualified-name/path
+equality), lexical (BM25 over chunks joined to the pinned generation
+and visibility filter), and structural (unit titles and
+outlines)---and are fused:
+\begin{equation}
+\mathrm{score}(c) = b_{e}\mathbb{1}[\text{exact}] +
+w_{r}\!\!\sum_{ch}\!\frac{1}{k + \mathrm{rank}_{ch}(c)} +
+w_{c}\,\mathrm{cov}(q,c),
+\label{eq:score}
+\end{equation}
+where $k=60$ is the standard RRF constant \cite{cormack2009rrf} and
+$\mathrm{cov}(q,c)$ is the fraction of discriminative query terms
+present in the candidate's text, title, or source path, matched with
+light deterministic stemming (plural/$-ed$/$-ing$ variants and a shared
+six-character-prefix rule, so \emph{tokens} matches \emph{token} and
+\emph{validation} matches \emph{validate}). Graph expansion follows
+typed edges (imports, reverse-imports from test paths as
+\texttt{tested\_by}, unit parents) under hard bounds (hops, per-hop
+limits, fan-out, cycle detection, per-node visibility), with neighbors
+inheriting the seed's score decayed by hop.
+
+The packer applies a \textbf{relevance gate} before budgeted selection:
+a hop-0 candidate whose term coverage is below
+$\max(0.25,\;0.6\cdot\mathrm{cov}_{best})$ is dropped (counted in the
+omissions report as \texttt{relevance\_gate}); exact matches and graph
+neighbors are exempt. Without the gate, single-term stragglers from
+OR-style matching flooded bundles and displaced true evidence---on our
+benchmark, eight distractor service bodies matching only the word
+\emph{return} outranked the target documentation section.
+
+\subsection{Semantic Insufficiency}
+If retrieval produces no candidates, or---for queries with at least
+three discriminative terms and no exact identifier hit---no candidate
+matches two or more of those terms, the engine returns an explicit
+\texttt{insufficient} bundle: a header-only envelope (about 130 tokens)
+that states the gap and suggests widening scope, rather than a
+~1,900-token bundle of one-term stragglers. This implements the
+engineering principle of \emph{no false certainty}: a retrieval system
+must be allowed to say ``I cannot ground this.''
+
+\subsection{The Token Packer}
+The packer treats budgeted selection as constrained choice. It reserves
+a margin, counts the mandatory envelope header first, then places items
+in three phases: (1) signatures of exact-matched symbols are mandatory;
+(2) candidates above $50\%$ of the best \emph{non-exact} score are placed
+without caps; (3) remaining candidates above $10\%$ fill the budget under
+a per-source diversity cap. The counted quantity is the \emph{rendered
+envelope itself}---the exact string a host pastes into its model
+request---so the budget is honest end-to-end. Semantic units are never
+split to fit; they are omitted with a reason.
+
+\subsection{Security Gate and Untrusted Content}
+At ingestion, credential filenames and extensions are blocked;
+structural secret material (PEM blocks, cloud keys, platform tokens,
+JWTs) blocks the whole file; sensitive key \emph{values} in structured
+files are redacted with a warning. At retrieval, visibility filtering
+runs \emph{before} ranking, so restricted sources cannot leak through
+items, snippets, or omission metadata (tested). Every envelope header
+labels its content as data, not instructions---the deterministic
+complement to learned runtime defenses \cite{wang2026llmsec,
+perez2022ignore}.
+
+\subsection{Application Interfaces}
+The same engine is exposed four ways. The CLI covers the full lifecycle
+(\texttt{init}, \texttt{add} to register persistent source roots,
+\texttt{index} incrementally, \texttt{query}, \texttt{pack} to write a
+model-ready envelope file, \texttt{expand}, \texttt{diff} between
+generations, \texttt{inspect}, \texttt{stats}, \texttt{verify},
+\texttt{prune}). The Python SDK is the embedding surface. The HTTP API
+(optional FastAPI extra) serves create/index/retrieve/expand/verify with
+auto-generated OpenAPI, a thread-safe artifact registry, per-artifact
+write locks, and the standard error contract mapped to status codes;
+\texttt{--read-only} deployments disable write endpoints, and
+authentication is deliberately a deployment responsibility. The MCP
+server exposes read-focused tools plus a separately-permissioned
+\texttt{mctx\_refresh} (only with an explicit \texttt{-{}-allow-refresh}
+flag), keeping the model-callable write surface minimal.
+
+\section{Implementation}
+The engine is $\sim$8,000 lines of Python with \emph{zero} required
+dependencies (stdlib only; YAML, an exact tokenizer, and the HTTP server
+are optional extras), a deliberate choice for embeddability and
+supply-chain hygiene. One hundred one automated tests cover the format
+reader algorithm, IR contract, extractor golden fixtures, compiler
+atomicity and idempotency, retrieval provenance and budgets, the
+relevance gate, semantic insufficiency, stemming, compound-index
+searchability, visibility isolation, security gates, CLI end-to-end
+flows, the HTTP API (via TestClient), MCP permissioning, and
+requirement traceability.
+
+\subsection{Determinism Engineering}
+During evaluation we found that ordinary testing could not catch a class
+of defects in which results were \emph{self-consistent within a run} but
+varied across runs. Cross-process differential testing---identical
+corpus, different workspace names and fresh processes, comparing
+per-task token totals---exposed three defects, all fixed and documented
+in ADR-016: (i) a Python \texttt{set} of node ids flowed into SQL
+\texttt{IN} parameters in hash-seed-dependent order, which SQLite index
+probes preserved as row order, changing graph fan-out selection per
+process; (ii) ranking tie-breaks used identity hashes that embed the
+workspace name, making equal-score selection workspace-dependent; (iii)
+generation members were inserted in hash-derived id order, making
+ORDER-BY-less joins---including module-name resolution, where
+\texttt{token.py} and \texttt{token.ts} collide---workspace-dependent.
+The rule adopted: every order that can influence results must be derived
+from content (paths, locators, kinds), never from identity hashes or set
+iteration. After the fix, six different workspace names and repeated
+fresh processes produce byte-identical totals.
+
+\subsection{The Benchmark as a Bug-Finder}
+The labelled benchmark paid for itself twice over. Its \emph{honesty
+guard}---a hard failure when any source fails to index---caught a
+duplicate-identity bug in the new const-declaration extractor (a
+single-line constant produced identical signature and body chunks, which
+deterministic ID derivation collapsed into one chunk twice, failing IR
+validation and silently quarantining an entire evidence file). And the
+recall metric caught the compound-identifier and morphology gaps
+described above. Every one of these fixes was motivated by a measured
+failure, not by introspection; the ADRs record the failing task
+alongside the fix.
+
+\section{Evaluation} \label{sec:eval}
+
+\subsection{Setup}
+The reference corpus is the 14-file ``Acme API'' sample workspace
+(TypeScript and Python authentication flows with documentation,
+configuration, data, tests, an adversarial \texttt{.env} that the gate
+must block, and a prompt-injection probe) plus eight synthetic
+distractor domains (billing, recommendations, search, notifications,
+media, shipping, inventory, chat), totalling 46 text sources and
+32,446 bytes. Twelve tasks (Table~\ref{tab:tasks}) span coding, QA,
+configuration, data, debugging, review, and cross-source comparison;
+ten carry labelled must-have evidence paths, two are distractors whose
+topics are absent from the entire corpus (testing honest insufficiency).
+Token counting uses the same conservative estimator for all conditions,
+labeled \texttt{estimated} in every output. We disclose one benchmark
+redesign: the original distractor tasks asked about topics the synthetic
+corpus actually documented, making them answerable by filler; they now
+ask about absent topics (dental insurance, parking permits), which is
+what ``no evidence exists'' must mean for an insufficiency test to be
+honest.
+
+\begin{table}[t]
+\caption{Per-task results. A = full-source baseline, B = naive 800/100
+chunks + BM25 under the same budget, C = MCTX. Recall is path-level
+against labelled evidence (T9, T10 are distractors: no evidence exists).
+Status is MCTX's sufficiency state. Mean recall over the 10 labelled
+tasks: B 0.95 (it loses evidence on T12), C 1.00.}
+\label{tab:tasks}
+\centering
+\setlength{\tabcolsep}{2.2pt}
+\scriptsize
+\begin{tabular}{@{}lr rr r r l@{}}
+\toprule
+Task & Budget & A & B & C & Rec.\ C & Status \\
+\midrule
+T1  & 3000 & 8{,}569 & 2{,}981 & \textbf{2{,}866} & 1.00 & suff. \\
+T2  & 2500 & 8{,}562 & 2{,}516 & \textbf{1{,}345} & 1.00 & suff. \\
+T3  & 2500 & 8{,}566 & 2{,}457 & \textbf{1{,}752} & 1.00 & suff. \\
+T4  & 2500 & 8{,}568 & 2{,}513 & \textbf{1{,}017} & 1.00 & suff. \\
+T5  & 2000 & 8{,}565 & 2{,}011 & \textbf{326}   & 1.00 & suff. \\
+T6  & 2000 & 8{,}563 & 1{,}995 & \textbf{1{,}872} & 1.00 & part. \\
+T7  & 2000 & 8{,}558 & 1{,}985 & \textbf{1{,}913} & 1.00 & part. \\
+T8  & 1500 & 8{,}559 & 1{,}480 & \textbf{367}   & 1.00 & suff. \\
+T9  & 2000 & 8{,}562 & 1{,}956 & \textbf{148}   & ---  & \emph{insuff.} \\
+T10 & 2000 & 8{,}561 & 1{,}993 & \textbf{147}   & ---  & \emph{insuff.} \\
+T11 & 3000 & 8{,}571 & 2{,}999 & \textbf{2{,}826} & 1.00 & suff. \\
+T12 & 2000 & 8{,}565 & 2{,}012 & \textbf{1{,}059} & 1.00 & suff. \\
+\midrule
+$\Sigma$ & --- & 102{,}769 & 26{,}898 & \textbf{15{,}638} & \textbf{1.00}$^{*}$ & \\
+\bottomrule
+\multicolumn{6}{@{}l@{}}{\scriptsize $^{*}$mean recall over the 10
+labelled tasks.}
+\end{tabular}
+\end{table}
+
+\begin{table}[t]
+\caption{Ablation of ranking signals (10 labelled tasks; the packer
+relevance gate is active in all conditions, isolating the scoring
+signal's contribution).}
+\label{tab:ablation}
+\centering
+\scriptsize
+\begin{tabular}{@{}l rrr@{}}
+\toprule
+Configuration & Recall & Precision & Tokens \\
+\midrule
+RRF only (rank-order fusion)            & 0.85 & 0.28 & 20{,}420 \\
++ stopword-filtered terms               & 0.95 & 0.45 & 14{,}825 \\
++ term coverage (full system)           & \textbf{1.00} & \textbf{0.47} & 15{,}598 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Results}
+Table~\ref{tab:tasks} summarizes the three conditions. MCTX used
+15{,}638 tokens in total: a \textbf{84.8\%} reduction against the
+full-source baseline (102{,}769) and \textbf{41.9\%} against naive
+chunking with BM25 (26{,}898), at \textbf{1.00} mean evidence recall on
+labelled tasks. The naive baseline, constrained by the same budgets,
+loses evidence on the vocabulary-mismatch task T12 (recall 0.50): a
+question about ``token lifetimes and rotation'' whose answers live in
+compound identifiers (\texttt{access\_ttl\_seconds},
+\texttt{KEY\_ROTATION\_DAYS}) that fixed chunking cannot connect.
+Compilation of the corpus takes 0.09\,s. The strongest per-task wins:
+T5, a configuration question answered from 326 tokens (a 96\% reduction
+versus full source); T8, a data lookup answered from 367 tokens with
+exact row locators; and the distractor tasks, where MCTX's honest
+\texttt{insufficient} verdict costs 148 tokens while the naive baseline
+ships ~1{,}950 tokens of ungroundable filler. Two tasks (T6, T7) return
+\texttt{partial} with full labelled recall---their budgets truncated
+some above-floor candidates, which the bundle reports.
+
+\subsection{Ablation: Why Rank Fusion Is Not Enough}
+Table~\ref{tab:ablation} isolates the ranking contributions. RRF over
+the three channels alone reaches only 0.85 recall: with OR-queries full
+of function words, BM25 surfaces stopword-rich distractors, and rank
+order cannot express \emph{how many} of the query's discriminative
+terms a candidate actually contains. Removing stopwords from the lexical
+query raises recall to 0.95; adding the stemmed term-coverage signal
+$\mathrm{cov}(q,c)$ in \eqref{eq:score} reaches 1.00.
+
+\subsection{Correctness and Security Verification}
+The 101-test suite includes failure injection (a simulated crash before
+commit leaves the previous generation active and no staging rows),
+idempotency (re-compilation without changes creates no generation),
+visibility isolation (a confidential-marked source never appears, nor
+is its existence revealed, for unauthorized callers), tamper rejection
+(expansion handles are HMAC-signed, artifact-bound, expiring),
+credential gating (a \texttt{.env} and planted key material are blocked
+before indexing), the relevance gate (one-term stragglers are counted,
+never packed), semantic insufficiency (ungroundable queries return a
+header-only envelope), and the HTTP API contract (unknown artifacts
+return the structured error with a mapped status code).
+\texttt{mctx verify --deep} checks SQLite integrity, foreign keys, FTS
+coverage, metadata counts, and sampled content hashes.
+
+\subsection{Honest Limitations}
+(1) The corpus is a 46-file reference benchmark, not a production-scale
+evaluation; absolute numbers will differ elsewhere, and the report ships
+with every run. (2) Token counts use the conservative estimator; the
+system labels them \texttt{estimated} and supports exact tokenizer
+adapters. (3) Recall is path-level evidence coverage, not answer
+correctness; answer grading requires a model harness and remains future
+work. (4) The TS/JS extractor is an honestly-labeled heuristic; the
+tree-sitter upgrade path is defined but not shipped. (5) Payload
+precision is 0.47: bundles include structurally-related context
+(outlines, parents, sibling sections, implementation twins) that
+path-level precision counts as noise but that agents use for
+orientation; a user-level study is needed to weigh it. (6) The
+relevance gate and insufficiency thresholds (0.6/0.25 coverage floor,
+two matched terms) are defaults tuned on this benchmark and exposed as
+configuration; other corpora may need different values. (7) The artifact
+is single-writer (SQLite WAL); multi-host deployments need the
+server-fronted architecture, by design.
+
+\section{Discussion: Engineering Lessons}
+Four lessons generalize beyond this system. \textbf{Honesty labels are
+load-bearing.} Marking the TS/JS extractor as heuristic, token counts as
+estimates, and bundles as untrusted data changed how every downstream
+component treated the outputs; uncertainty that is visible can be
+managed, uncertainty that is hidden compounds. \textbf{Determinism is a
+systems property, not a unit-test property.} All three determinism
+defects passed a 90-test suite; only differential testing across
+processes and workspace names exposed them. Any system that hashes
+identities into sort keys or SQL parameters should adopt
+content-derived ordering and differential regression tests.
+\textbf{Token savings must be co-reported with evidence quality.} Our
+first packing policy achieved 80\% reduction at 0.46 recall---excellent
+in isolation, useless in production; the labelled benchmark forced the
+redesign that reached 1.00. \textbf{Measure the pipeline end to end or
+be surprised by tokenizers.} The compound-identifier and morphology gaps
+were invisible to code review; both were found by a labelled evidence
+task failing, and both fixes are one-paragraph ADR entries with the
+failing task attached.
+
+\section{Conclusion and Future Work}
+MCTX demonstrates that context for AI agents can be engineered as a
+compiled, versioned, provenance-complete artifact with budget-accountable
+retrieval: 84.8\% token reduction against full-source submission and
+41.9\% against naive chunk retrieval at 1.00 labelled evidence recall,
+with every retrieved item traceable to an immutable revision and
+locator, ungroundable queries refused honestly, and every claim in this
+paper reproducible from the released repository. Future work, in
+priority order: a tree-sitter backend for exact TypeScript/JavaScript
+extraction; document and database extractors (PDF, DOCX, XLSX,
+PostgreSQL introspection) on the same IR contract; optional embeddings
+and hybrid vector retrieval; answer-correctness evaluation with a model
+harness; learned insufficiency detection beyond the term-matching rule;
+and a multi-tenant server deployment with OIDC identity, where MCTX's
+visibility model becomes a full authorization architecture.
+
+\section*{Acknowledgment}
+The MAKOS team thanks the faculty of Mahatma Gandhi Institute of Science
+and Technology for their guidance and review of this work, and the
+open-source community whose tools (SQLite, FastAPI, pytest) made a
+dependency-free core possible.
+
+\begin{thebibliography}{15}
+
+\bibitem{lewis2020rag}
+P. Lewis, E. Perez, A. Piktus, F. Petroni, V. Karpukhin, N. Goyal,
+H. K\"uttler, M. Lewis, W. Yih, T. Rockt\"aschel, S. Riedel, and
+D. Kiela, ``Retrieval-augmented generation for knowledge-intensive NLP
+tasks,'' in \emph{Advances in Neural Information Processing Systems
+(NeurIPS)}, 2020.
+
+\bibitem{liu2024lost}
+N. F. Liu, K. Lin, J. Hewitt, A. Paranjape, M. Bevilacqua,
+F. Petroni, and P. Liang, ``Lost in the middle: How language models use
+long contexts,'' \emph{Transactions of the Association for Computational
+Linguistics}, vol. 12, pp. 157--173, 2024.
+
+\bibitem{cormack2009rrf}
+G. V. Cormack, C. L. A. Clarke, and S. B\"uttcher, ``Reciprocal rank
+fusion outperforms condorcet and individual rank learning methods,''
+in \emph{Proc. 32nd Int. ACM SIGIR Conf.}, 2009, pp. 758--759.
+
+\bibitem{robertson2009bm25}
+S. Robertson and H. Zaragoza, ``The probabilistic relevance framework:
+BM25 and beyond,'' \emph{Foundations and Trends in Information
+Retrieval}, vol. 3, no. 4, pp. 333--389, 2009.
+
+\bibitem{wang2026llmsec}
+L. Wang and H. Li, ``LLM security defense using unsupervised learning
+and deep reinforcement learning,'' in \emph{2026 IEEE 3rd Int. Conf. on
+Computer Vision and Deep Learning (DLCV)}, 2026.
+
+\bibitem{perez2022ignore}
+F. Perez and I. Ribeiro, ``Ignore previous prompt: Attack techniques
+for language models,'' \emph{arXiv preprint arXiv:2211.09527}, 2022.
+
+\bibitem{owasp2025llm}
+OWASP Foundation, ``OWASP Top 10 for Large Language Model
+Applications,'' 2025. [Online]. Available:
+\url{https://genai.owasp.org/}
+
+\bibitem{mcp2024}
+Anthropic, ``Model Context Protocol specification,'' 2024.
+[Online]. Available: \url{https://modelcontextprotocol.io/}
+
+\bibitem{sqlitefts5}
+SQLite Consortium, ``SQLite FTS5 extension,'' SQLite documentation.
+[Online]. Available: \url{https://www.sqlite.org/fts5.html}
+
+\bibitem{treesitter}
+T. Jones et al., ``tree-sitter: An incremental parsing system for
+programming tools.'' [Online]. Available:
+\url{https://tree-sitter.github.io/}
+
+\bibitem{sennrich2016bpe}
+R. Sennrich, B. Haddow, and A. Birch, ``Neural machine translation of
+rare words with subword units,'' in \emph{Proc. 54th Annu. Meeting of
+the ACL}, 2016, pp. 1715--1725.
+
+\bibitem{karpukhin2020dpr}
+V. Karpukhin, B. O\u{g}uz, S. Min, P. Lewis, L. Wu, S. Edunov,
+D. Chen, and W.-t. Yih, ``Dense passage retrieval for open-domain
+question answering,'' in \emph{Proc. EMNLP}, 2020, pp. 6769--6781.
+
+\bibitem{rfc4122}
+P. Leach, M. Mealling, and R. Salz, ``A Universally Unique Identifier
+(UUID) URN Namespace,'' IETF RFC 4122, 2005.
+
+\bibitem{jsonschema2020}
+JSON Schema, ``JSON Schema specification, draft 2020-12,'' 2022.
+[Online]. Available: \url{https://json-schema.org/}
+
+\bibitem{scip}
+Sourcegraph, ``SCIP code intelligence protocol.'' [Online]. Available:
+\url{https://scip-code.org/}
+
+\end{thebibliography}
+
+\end{document}

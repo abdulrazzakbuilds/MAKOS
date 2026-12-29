@@ -1,0 +1,27 @@
+cff-version: 1.2.0
+message: "If you use MCTX in your research or system, please cite it."
+title: "MCTX: Source-Traceable Context Compilation and Token-Budgeted Evidence Retrieval for Multi-Agent Knowledge Systems"
+type: software
+authors:
+  - family-names: "AbdulRazzak"
+    given-names: "Mohammed"
+  - family-names: "Chowdary"
+    given-names: "Naga Jaideep"
+  - family-names: "Gupta"
+    given-names: "Manas"
+  - family-names: "Rathod"
+    given-names: "Arthi"
+identifiers:
+  - type: "version"
+    value: "0.1.0"
+repository-code: "https://github.com/abdulrazzakbuilds/MAKOS"
+abstract: "Compiles heterogeneous sources into a portable .mctx SQLite
+  artifact with atomic index generations, and retrieves budgeted,
+  provenance-complete evidence for AI agents. MAKOS Context Intelligence."
+keywords:
+  - context-engineering
+  - retrieval
+  - llm-agents
+  - token-budget
+  - provenance
+license: MIT
