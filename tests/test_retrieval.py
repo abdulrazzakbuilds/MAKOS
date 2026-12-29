@@ -308,6 +308,7 @@ def test_fts_matches_inside_compound_identifiers(compiled):
     """The FTS compound-split shadow copy lets a query term match inside
     key_rotation_days / KEY_ROTATION_DAYS (unicode61 treats them as one
     token otherwise)."""
+    pytest.importorskip("yaml")
     conn = compiled.open(readonly=True)._conn
     hits = conn.execute(
         "SELECT count(*) FROM fts_chunks WHERE fts_chunks MATCH 'rotation'"

@@ -244,7 +244,7 @@ def test_yaml_extractor_requires_pyyaml():
         from mctx.extractors.base import ExtractOptions, SourceDescriptor
         from mctx.extractors.structured import YAMLExtractor
         extractor = YAMLExtractor()
-        assert extractor.probe(src.encode(), None, ".yaml").confidence == 0.0
+        assert extractor.probe(src.encode(), None, ".yaml").score == 0.0
         desc = SourceDescriptor(
             logical_uri="file:///app.yaml",
             display_name="app.yaml",
