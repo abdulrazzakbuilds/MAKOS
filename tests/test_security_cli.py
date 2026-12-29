@@ -121,6 +121,7 @@ def test_yaml_secret_value_redacted(tmp_path):
 
 
 def test_profile_validation_roundtrip(tmp_path):
+    pytest.importorskip("yaml")
     p = tmp_path / "prof.yaml"
     p.write_text(
         "profile_id: auth-debug\n"

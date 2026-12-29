@@ -441,8 +441,9 @@ def render_report(summary: dict, rows: list[dict],
       " distractor domains)")
     a(f"- compile time: {summary['compile_seconds']}s "
       f"(sources: {compile_counts})")
-    a(f"- tasks: {summary['tasks']} (8 with labelled evidence, 2"
-      " distractor tasks with none)")
+    distractor_count = summary["tasks"] - summary["labelled_task_count"]
+    a(f"- tasks: {summary['tasks']} ({summary['labelled_task_count']} with"
+      f" labelled evidence, {distractor_count} distractor tasks with none)")
     a("")
     a("## Method")
     a("")

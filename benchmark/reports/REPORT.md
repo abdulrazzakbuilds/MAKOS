@@ -6,7 +6,7 @@
 - token estimator: mctx/conservative-estimator-1 (identical for all three conditions; labeled `estimated`)
 - corpus: 46 text sources, 32,446 bytes (sample workspace + 8 synthetic distractor domains)
 - compile time: 0.12s (sources: {'indexed': 46, 'blocked': 1})
-- tasks: 12 (8 with labelled evidence, 2 distractor tasks with none)
+- tasks: 12 (10 with labelled evidence, 2 distractor tasks with none)
 
 ## Method
 
