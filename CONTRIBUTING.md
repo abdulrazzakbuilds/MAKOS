@@ -21,7 +21,7 @@ python -m pytest tests/ -q   # all 90 tests must pass
 2. **Never silently degrade provenance.** Every retrieved item must keep
    source/revision/locator/hash. If your change drops a field, fix it.
 3. **Label uncertainty.** Heuristic extractors carry sub-1.0 confidence
-   and a standing warning; token counts carry `estimated`/`exact_tokenizer`.
+   and a standing warning, token counts carry `estimated`/`exact_tokenizer`.
    Do not remove honesty labels to make output look cleaner.
 4. **Content-derived ordering only.** Any new ordering that influences
    results must be derived from content (paths, locators), never from
@@ -34,19 +34,19 @@ python -m pytest tests/ -q   # all 90 tests must pass
 
 ## Adding an extractor
 
-Read docs/EXTRACTOR_SDK.md — subclass `Extractor`, build with
+Read docs/EXTRACTOR_SDK.md - subclass `Extractor`, build with
 `BundleBuilder` (it handles identity, hashing, locator validation),
 register, and add fixture tests. Your extractor must pass
 `ExtractionBundle.validate()`.
 
 ## Pull requests
 
-- Keep PRs focused; link the issue or ADR they implement.
+- Keep PRs focused, link the issue or ADR they implement.
 - CI runs the full suite on Python 3.11/3.12/3.13 plus a benchmark
-  reproduction; green CI is required.
+  reproduction, green CI is required.
 - Update docs/ and the relevant ADR when behavior changes.
 
 ## Reporting security issues
 
-Do not open public issues for vulnerabilities in the gate; see
+Do not open public issues for vulnerabilities in the gate, see
 docs/SECURITY.md for what the gate covers and email the maintainers.

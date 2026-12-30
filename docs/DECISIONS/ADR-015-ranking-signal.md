@@ -1,4 +1,4 @@
-# ADR-015 — Ranking = RRF + term coverage; stopword filtering
+# ADR-015 - Ranking = RRF + term coverage, stopword filtering
 
 **Decision:** pure rank-order RRF proved insufficient on the reference
 benchmark (recall 0.57): BM25 magnitude was invisible and stopword-heavy

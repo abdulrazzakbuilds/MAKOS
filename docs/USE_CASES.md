@@ -7,7 +7,7 @@ Python SDK, or MCP server. Commands assume an artifact named
 
 ---
 
-## UC-01 — Compile a repository once, query it many times
+## UC-01 - Compile a repository once, query it many times
 
 **Actor:** developer with a large codebase.
 **Goal:** stop re-reading/pasting the whole repo into AI tools for every
@@ -25,13 +25,13 @@ units/chunks/symbols, indexed (FTS5 + relational), and committed as an
 atomic index generation. Each later query retrieves only relevant evidence
 with exact file:line provenance.
 
-**Acceptance:** re-running `index` is a no-op on unchanged files; every
-returned item carries `source_revision_id` + `locator`; `mctx verify
+**Acceptance:** re-running `index` is a no-op on unchanged files, every
+returned item carries `source_revision_id` + `locator`, `mctx verify
 --deep` passes.
 
 ---
 
-## UC-02 — Agent retrieves task-scoped evidence within a token budget
+## UC-02 - Agent retrieves task-scoped evidence within a token budget
 
 **Actor:** an AI agent (SDK or MCP).
 
@@ -58,7 +58,7 @@ fits the *full serialized envelope* under budget and reports omissions.
 
 ---
 
-## UC-03 — IDE / MCP-assisted debugging session
+## UC-03 - IDE / MCP-assisted debugging session
 
 **Actor:** developer using an MCP-capable AI IDE/assistant.
 
@@ -72,11 +72,11 @@ The host exposes `mctx_search` (lightweight candidate discovery),
 deliberately not model-callable tools.
 
 **Acceptance:** the agent can navigate a codebase without loading whole
-files; every citation resolves to a real chunk id and locator.
+files, every citation resolves to a real chunk id and locator.
 
 ---
 
-## UC-04 — Documentation Q&A with section provenance
+## UC-04 - Documentation Q&A with section provenance
 
 **Actor:** any user asking "what does the documentation say about X?"
 
@@ -95,7 +95,7 @@ exact heading path and line range in the source file.
 
 ---
 
-## UC-05 — Configuration and structured-data lookup
+## UC-05 - Configuration and structured-data lookup
 
 **Actor:** engineer asking about config keys, JSON/YAML/TOML settings, or
 CSV data.
@@ -108,15 +108,15 @@ mctx query workspace.mctx "what email and role does user u_1002 have?" \
 ```
 
 **What happens:** structured extractors record key paths and row ranges
-as locators; the answer cites `config/app.yaml :: auth` or
+as locators, the answer cites `config/app.yaml :: auth` or
 `data/users.csv :: rows 2-2`. Values under sensitive keys are redacted.
 
-**Acceptance:** key-path/row locators are exact; redacted values never
+**Acceptance:** key-path/row locators are exact, redacted values never
 appear in any chunk (checked by tests).
 
 ---
 
-## UC-06 — Incremental refresh after source edits
+## UC-06 - Incremental refresh after source edits
 
 **Actor:** developer during active coding.
 
@@ -125,18 +125,18 @@ appear in any chunk (checked by tests).
 mctx index workspace.mctx ./src ./docs
 ```
 
-**What happens:** unchanged files are skipped; the edited file gets a new
-immutable revision; only affected chunks/symbols/edges are regenerated; a
+**What happens:** unchanged files are skipped, the edited file gets a new
+immutable revision, only affected chunks/symbols/edges are regenerated, a
 new generation is activated atomically. Old generations stay queryable
 (pinned) until pruned.
 
 **Acceptance:** a crash mid-index leaves the previous generation active
-(verified by failure-injection tests); deleted files disappear from new
+(verified by failure-injection tests), deleted files disappear from new
 queries via tombstones.
 
 ---
 
-## UC-07 — Evidence expansion when the first bundle is not enough
+## UC-07 - Evidence expansion when the first bundle is not enough
 
 **Actor:** an agent whose first retrieval missed something.
 
@@ -146,15 +146,15 @@ more = client.expand(result.expand_handle, additional_budget=2000)
 ```
 
 **What happens:** the HMAC-signed handle binds the original query,
-generation, and visibility set; expansion re-runs retrieval with the
+generation, and visibility set, expansion re-runs retrieval with the
 current visibility policy and chains the result to the parent context.
 
-**Acceptance:** tampered or expired handles are rejected; the expanded
-bundle stays within the additional budget; provenance chain recorded.
+**Acceptance:** tampered or expired handles are rejected, the expanded
+bundle stays within the additional budget, provenance chain recorded.
 
 ---
 
-## UC-08 — Compliance: prove exactly what was sent to a model
+## UC-08 - Compliance: prove exactly what was sent to a model
 
 **Actor:** security/compliance reviewer.
 
@@ -164,7 +164,7 @@ sqlite3 workspace.mctx "SELECT action, subject, occurred_at FROM audit_events"
 ```
 
 **What happens:** every compile/prune/tombstone writes a content-free
-audit event; every retrieved item carries `content_sha256`; the rendered
+audit event, every retrieved item carries `content_sha256`, the rendered
 envelope (the exact string that was token-counted) can be archived
 verbatim as evidence.
 
@@ -173,24 +173,24 @@ chunks (ids + hashes + locators) constituted it.
 
 ---
 
-## UC-09 — Secret and sensitive-data governance
+## UC-09 - Secret and sensitive-data governance
 
 **Actor:** organization indexing repositories that may contain
 credentials.
 
 **What happens at ingest:** credential filenames (`.env`, `id_rsa`,
 `secrets.yaml`, …) and credential extensions (`.pem`, `.key`, …) are
-blocked; structural secret material (PEM blocks, AWS `AKIA…` keys,
-GitHub/JWT/Slack tokens) blocks the whole file; sensitive *key values*
+blocked, structural secret material (PEM blocks, AWS `AKIA…` keys,
+GitHub/JWT/Slack tokens) blocks the whole file, sensitive *key values*
 inside structured files are redacted to `[REDACTED]`. Blocked items are
-reported with reasons — never silently skipped.
+reported with reasons - never silently skipped.
 
-**Acceptance:** blocked content never enters the artifact (tested);
+**Acceptance:** blocked content never enters the artifact (tested)
 secret-scan findings never contain the matched text.
 
 ---
 
-## UC-10 — Portable handoff and backup
+## UC-10 - Portable handoff and backup
 
 **Actor:** engineer moving work between machines or archiving a snapshot.
 
@@ -203,28 +203,28 @@ Artifact.open("workspace.mctx").backup_to("handoff.mctx")
 verification: application id, schema version, integrity, foreign keys,
 FTS coverage, hash spot-checks).
 
-**Acceptance:** the artifact is one self-contained SQLite file; a
+**Acceptance:** the artifact is one self-contained SQLite file, a
 cleanly closed artifact opens on any supported machine without the
 original compiler.
 
 ---
 
-## UC-11 — Multi-visibility serving
+## UC-11 - Multi-visibility serving
 
 **Actor:** a service indexing sources with different sensitivity.
 
 **What happens:** every source carries a visibility label
-(`public` / `workspace` / `restricted` / `confidential`); retrieval
+(`public` / `workspace` / `restricted` / `confidential`), retrieval
 filters invisible sources *before* ranking, so they cannot leak through
 results, snippets, or omission metadata. Callers declare their visibility
 set per query.
 
 **Acceptance:** a confidential-marked source never appears (nor is its
-existence revealed) for callers without the label — verified by tests.
+existence revealed) for callers without the label - verified by tests.
 
 ---
 
-## UC-12 — CI integration
+## UC-12 - CI integration
 
 **Actor:** team wanting artifact integrity checks in automation.
 
@@ -244,7 +244,7 @@ specific reason.
 
 ---
 
-## UC-13 — Serve retrieval over HTTP to other systems
+## UC-13 - Serve retrieval over HTTP to other systems
 
 **Actor:** a service that wants MCTX retrieval without embedding the
 Python library.
@@ -257,18 +257,18 @@ curl -s localhost:8000/v1/artifacts/register -d '{"path":"workspace.mctx"}'   -H
 curl -s localhost:8000/v1/artifacts/<id>/retrieve   -H 'content-type: application/json'   -d '{"query":"How does token validation work?","token_budget":3000}'
 ```
 
-**What happens:** a thread-safe registry serves concurrent reads;
-compiles serialize per artifact; errors use the standard MCTX contract
+**What happens:** a thread-safe registry serves concurrent reads
+compiles serialize per artifact, errors use the standard MCTX contract
 with HTTP status codes. `--read-only` (the Docker default) disables
 write endpoints for retrieval-only deployments.
 
 **Acceptance:** full create → index → retrieve → expand → verify flow
-works over HTTP (tested); authentication is a deployment responsibility
-(front with gateway/IdP — documented in SECURITY.md).
+works over HTTP (tested), authentication is a deployment responsibility
+(front with gateway/IdP - documented in SECURITY.md).
 
 ---
 
-## UC-14 — Containerized read-only retrieval
+## UC-14 - Containerized read-only retrieval
 
 **Actor:** platform engineer deploying a retrieval endpoint.
 
@@ -278,9 +278,9 @@ docker run -p 8000:8000 -v $(pwd)/artifacts:/data mctx /data
 ```
 
 **What happens:** the image serves the HTTP API as an unprivileged user,
-read-only by default; artifacts are mounted from the host.
+read-only by default, artifacts are mounted from the host.
 
-**Acceptance:** `/v1/health` responds; write endpoints return
+**Acceptance:** `/v1/health` responds, write endpoints return
 `MCTX_POLICY_BLOCKED` (403).
 
 ---

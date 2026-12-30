@@ -3,7 +3,7 @@
 - date: 2026-12-29T11:00:07Z
 - mctx version: 0.1.0 (format 1.0.0)
 - python: 3.12.16 | Linux 5.10.134-013.16.2.kangaroo.al8.x86_64
-- token estimator: mctx/conservative-estimator-1 (identical for all three conditions; labeled `estimated`)
+- token estimator: mctx/conservative-estimator-1 (identical for all three conditions, labeled `estimated`)
 - corpus: 46 text sources, 32,446 bytes (sample workspace + 8 synthetic distractor domains)
 - compile time: 0.12s (sources: {'indexed': 46, 'blocked': 1})
 - tasks: 12 (10 with labelled evidence, 2 distractor tasks with none)
@@ -11,12 +11,12 @@
 ## Method
 
 Three conditions compared under identical token budgets and the same
-estimator: **A** full-source dump of every in-scope text file; **B**
-naive fixed 800-char/100-overlap chunks retrieved by BM25 (FTS5);
+estimator: **A** full-source dump of every in-scope text file, **B**
+naive fixed 800-char/100-overlap chunks retrieved by BM25 (FTS5)
 **C** MCTX (structural compilation, hybrid retrieval, graph
 expansion, budgeted packing). Evidence recall = fraction of labelled
 must-have paths present in the condition's payload. Precision =
-fraction of payload items from labelled paths (MCTX only; A is 1.0
+fraction of payload items from labelled paths (MCTX only, A is 1.0
 by construction, B is unlabelled). Distractor tasks measure honest
 insufficiency, not recall.
 
@@ -50,16 +50,16 @@ insufficiency, not recall.
 ## Honest limitations
 
 1. This is a small reference corpus (dozens of files), not a
-   production-scale evaluation; numbers will differ on other corpora.
+   production-scale evaluation, numbers will differ on other corpora.
 2. Token counts use the conservative estimator, not a provider
-   tokenizer; relative comparisons hold, absolute values are
+   tokenizer, relative comparisons hold, absolute values are
    estimates and are labeled as such by the system.
 3. Evidence recall is path-level (did the right file's evidence get
-   included), not answer correctness; answer grading requires a model
+   included), not answer correctness, answer grading requires a model
    harness and is out of scope for this deterministic benchmark.
 4. The naive baseline is a single reasonable configuration (BM25
-   top-k, 800/100 chunks); other configurations may score differently.
+   top-k, 800/100 chunks), other configurations may score differently.
 5. Compile/index cost is reported (time above) but not amortized into
-   the per-task token figures; MCTX pays it once per corpus change.
+   the per-task token figures, MCTX pays it once per corpus change.
 
 Reproduce: `python benchmark/run_benchmark.py --output REPORT.md`

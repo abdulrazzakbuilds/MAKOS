@@ -1,4 +1,4 @@
-# MAKOS — MCTX (`.mctx`) File Extension & Context Intelligence Engine
+# MAKOS - MCTX (`.mctx`) File Extension & Context Intelligence Engine
 
 [![CI](https://github.com/abdulrazzakbuilds/MAKOS/actions/workflows/ci.yml/badge.svg)](https://github.com/abdulrazzakbuilds/MAKOS/actions/workflows/ci.yml) [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE) [![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-blue.svg)](pyproject.toml) [![Release](https://img.shields.io/badge/release-v0.1.1-green.svg)](https://github.com/abdulrazzakbuilds/MAKOS/releases/tag/v0.1.1)
 
@@ -6,7 +6,7 @@
 
 > *Companion repository: [MAKOS-Super-RAG](https://github.com/abdulrazzakbuilds/MAKOS-Super-RAG) (coordinated hybrid retrieval, Spider web acquisition, hash versioning, and standalone OctopusX reasoning adapter).*
 
-Instead of dumping an entire codebase or document folder into an AI model's context window on every prompt — or relying on lossy fixed-size chunking — MCTX compiles heterogeneous source files (code, docs, configuration, structured data) into a portable, verifiable **`.mctx` SQLite artifact** once. For every task, it retrieves the *smallest sufficient set of exact evidence* within a strict token budget, with full provenance back to the original file, revision, line range, and SHA-256 hash.
+Instead of dumping an entire codebase or document folder into an AI model's context window on every prompt - or relying on lossy fixed-size chunking - MCTX compiles heterogeneous source files (code, docs, configuration, structured data) into a portable, verifiable **`.mctx` SQLite artifact** once. For every task, it retrieves the *smallest sufficient set of exact evidence* within a strict token budget, with full provenance back to the original file, revision, line range, and SHA-256 hash.
 
 ```text
   sources            compile once           .mctx artifact          retrieve per task        budgeted evidence bundle
@@ -28,7 +28,7 @@ A **`.mctx`** file is a **self-contained standard SQLite database** (not a ZIP a
 | Concurrency mode | `WAL` (concurrent readers + one atomic writer) |
 | Artifact mode (v0.1) | `workspace-index` (stores extracted structure, text, locators, hashes, and indexes while keeping original files authoritative in place) |
 | Identity scheme | Deterministic UUIDv5 recipes (frozen namespace `8f14e45f-ceea-4b6b-9a1b-2b0a6a5d3f11`) + SHA-256 content hashes |
-| Write safety | Single `BEGIN IMMEDIATE` transaction flipping `active_generation_id` — a crash mid-compile never corrupts the active generation |
+| Write safety | Single `BEGIN IMMEDIATE` transaction flipping `active_generation_id` - a crash mid-compile never corrupts the active generation |
 
 See [docs/FORMAT_SPEC.md](docs/FORMAT_SPEC.md) for the complete physical schema, tables, generation lifecycle, and reader verification algorithm.
 
@@ -40,9 +40,9 @@ Every invariant below is enforced in code and covered by the test suite:
 
 1. **Originals stay authoritative:** derived text and indexes never overwrite or replace source files.
 2. **Traceability is mandatory:** every retrieved item carries `source_id`, `source_revision_id`, `chunk_id`, `content_sha256`, and a validated structured `locator` (path, line range, heading path, symbol name, JSON/YAML/TOML path, or CSV range).
-3. **Authorization runs before ranking:** visibility filters (`public`, `workspace`, `restricted`, `confidential`) run before candidates enter ranking — hidden sources cannot leak through items, snippets, counts, or omission reports.
+3. **Authorization runs before ranking:** visibility filters (`public`, `workspace`, `restricted`, `confidential`) run before candidates enter ranking - hidden sources cannot leak through items, snippets, counts, or omission reports.
 4. **Honest token accounting:** every token count declares its counting method (`estimated` vs `exact_tokenizer`) and covers the **complete serialized envelope** (headers, fences, metadata, omissions footer).
-5. **Atomic index generations:** readers see one immutable committed generation (`active_generation_id`); failed or interrupted compiles roll back cleanly.
+5. **Atomic index generations:** readers see one immutable committed generation (`active_generation_id`), failed or interrupted compiles roll back cleanly.
 6. **Honest insufficiency:** when a corpus cannot ground a query, MCTX returns `insufficient` instead of padding the prompt with unrelated filler.
 7. **Evidence is untrusted data:** rendered envelopes explicitly label retrieved content as untrusted data to help mitigate prompt injection.
 
@@ -88,7 +88,7 @@ Every invariant below is enforced in code and covered by the test suite:
 | Plain text | Paragraph/section extractor | Exact line-range locators |
 | Git metadata | Branch, commit, dirty-count snapshot | Recorded in artifact metadata (`mctx_meta`) |
 
-*\*YAML support requires the optional `mctx[yaml]` extra (`PyYAML`). The core engine has **zero required third-party dependencies** — Python 3.11+ standard library only.*
+*\*YAML support requires the optional `mctx[yaml]` extra (`PyYAML`). The core engine has **zero required third-party dependencies** - Python 3.11+ standard library only.*
 
 ### Hybrid Retrieval & Budget Packing (`src/mctx/retrieval/`)
 
@@ -97,7 +97,7 @@ Every invariant below is enforced in code and covered by the test suite:
 - **Fusion & scoring:** Reciprocal Rank Fusion (`k = 60`) + stemmed term coverage + task/source-kind affinity + shape bonuses (default weights validated on the reference benchmark and overridable via context profiles).
 - **Bounded graph expansion:** traverses allowlisted edges (`imports`, `references`, `tested_by`, `parent`) with hop decay (`0.5^hop`), cycle detection, fan-out caps, and per-node visibility checks.
 - **Progressive detail levels:** `map` (outlines, imports, front matter), `structure` (+ signatures, keys, docstrings, tables), and `evidence` (exact bodies and rows).
-- **Sufficiency states:** `sufficient`, `partial`, or `insufficient` — plus HMAC-SHA256-signed, expiring `expand_handle` tokens for progressive expansion (`expand()` re-applies the caller's current visibility policy).
+- **Sufficiency states:** `sufficient`, `partial`, or `insufficient` - plus HMAC-SHA256-signed, expiring `expand_handle` tokens for progressive expansion (`expand()` re-applies the caller's current visibility policy).
 
 ### Security Gate (`src/mctx/security.py`)
 
@@ -112,7 +112,7 @@ See [docs/SECURITY.md](docs/SECURITY.md) for the full threat model and honest li
 
 ## Honest Status (v0.1.1)
 
-This is **v0.1.1 — a working MVP implementation of the MCTX v1.0.0 format specification** (includes Python 3.11 `os.walk` compatibility, per-request SQLite connections for thread-safe FastAPI HTTP serving, and accurate benchmark task counts).
+This is **v0.1.1 - a working MVP implementation of the MCTX v1.0.0 format specification** (includes Python 3.11 `os.walk` compatibility, per-request SQLite connections for thread-safe FastAPI HTTP serving, and accurate benchmark task counts).
 
 **Implemented (102 tests across format, IR, extractors, compiler, retrieval, security, CLI, HTTP server, and traceability):**
 - `.mctx` SQLite artifact format, atomic generations, deep verifier (`mctx verify --deep`), hot backup, pruning, and generation diffing.
@@ -124,24 +124,24 @@ This is **v0.1.1 — a working MVP implementation of the MCTX v1.0.0 format spec
 **Deliberately not implemented in v0.1.x:**
 - PDF / DOCX / XLSX extractors
 - Database introspection
-- Embeddings / vector search (optional/future; schema placeholder exists)
+- Embeddings / vector search (optional/future, schema placeholder exists)
 - Full AST parser for TS/JS (currently heuristic, labeled `parser_heuristic`)
-- Team/tenant control plane, built-in HTTP auth (deployment responsibility — front with your gateway/IdP; `--read-only` disables write endpoints), and `portable-bundle` embedded-blob export
+- Team/tenant control plane, built-in HTTP auth (deployment responsibility - front with your gateway/IdP, `--read-only` disables write endpoints), and `portable-bundle` embedded-blob export
 
 ---
 
 ## Benchmark Summary
 
-Measured on the reproducible reference benchmark (`benchmark/run_benchmark.py`, 46 text sources = `examples/sample-workspace` + 8 synthetic distractor domains; 12 tasks = 10 labelled evidence tasks + 2 ungroundable distractor tasks `T9`/`T10`). Full per-task tables and limitations are in [benchmark/reports/REPORT.md](benchmark/reports/REPORT.md):
+Measured on the reproducible reference benchmark (`benchmark/run_benchmark.py`, 46 text sources = `examples/sample-workspace` + 8 synthetic distractor domains, 12 tasks = 10 labelled evidence tasks + 2 ungroundable distractor tasks `T9`/`T10`). Full per-task tables and limitations are in [benchmark/reports/REPORT.md](benchmark/reports/REPORT.md):
 
 | Metric | Full-Source Dump (A) | Naive 800/100 Chunks + BM25 (B) | MCTX (C) |
 |---|---|---|---|
 | Total input tokens (`estimated`) | 102,769 | 26,898 | **15,638** |
-| Token reduction vs A | — | 73.8% | **84.8%** |
-| Token reduction vs B | — | — | **41.9%** |
+| Token reduction vs A | - | 73.8% | **84.8%** |
+| Token reduction vs B | - | - | **41.9%** |
 | Average evidence recall (labelled) | 1.00 | 0.95 | **1.00** |
 | Distractor tasks (`T9`, `T10`) | ~8,560 tokens each | ~1,975 tokens each | **honest `insufficient` (~148 tokens each)** |
-| Corpus compile time (46 files) | — | — | **0.12 s** |
+| Corpus compile time (46 files) | - | - | **0.12 s** |
 
 Reproduce locally:
 
@@ -261,7 +261,7 @@ Exposes `mctx_inspect`, `mctx_search`, `mctx_retrieve`, `mctx_expand`, `mctx_rea
 
 ## Academic Paper & Citation
 
-**"MCTX: Source-Traceable Context Compilation and Token-Budgeted Evidence Retrieval for Multi-Agent Knowledge Systems"** — available in IEEE conference format at [paper/paper.tex](paper/paper.tex) with the compiled PDF at [paper/paper.pdf](paper/paper.pdf). Please cite via [CITATION.cff](CITATION.cff) if you build on this work.
+**"MCTX: Source-Traceable Context Compilation and Token-Budgeted Evidence Retrieval for Multi-Agent Knowledge Systems"** - available in IEEE conference format at [paper/paper.tex](paper/paper.tex) with the compiled PDF at [paper/paper.pdf](paper/paper.pdf). Please cite via [CITATION.cff](CITATION.cff) if you build on this work.
 
 ---
 
@@ -295,7 +295,7 @@ Verified on Windows (Python 3.14): 101 of 102 tests pass out of the box. The sin
 
 ## Project Credits
 
-MCTX (MAKOS Context Intelligence) is the context-intelligence layer of **MAKOS — the Multi-Agent Knowledge Operating System**, built as a final-year major academic project at **Mahatma Gandhi Institute of Science and Technology (MGIT)** and released for community use.
+MCTX (MAKOS Context Intelligence) is the context-intelligence layer of **MAKOS - the Multi-Agent Knowledge Operating System**, built as a final-year major academic project at **Mahatma Gandhi Institute of Science and Technology (MGIT)** and released for community use.
 
 **The MAKOS team:**
 1. Mohammed AbdulRazzak
@@ -307,4 +307,4 @@ MCTX (MAKOS Context Intelligence) is the context-intelligence layer of **MAKOS �
 
 ## License
 
-MIT — see [LICENSE](LICENSE). Attribution and dependency notes are in [NOTICE](NOTICE).
+MIT - see [LICENSE](LICENSE). Attribution and dependency notes are in [NOTICE](NOTICE).

@@ -3,10 +3,10 @@
 ## Requirements
 
 - Python 3.11+ (3.12 recommended). Zero required dependencies.
-- SQLite with FTS5 (standard on CPython builds; `mctx verify` fails fast
+- SQLite with FTS5 (standard on CPython builds, `mctx verify` fails fast
   with a specific error if unavailable).
-- Optional extras: `mctx[yaml]` (PyYAML — YAML sources and profiles),
-  `mctx[exact_tokens]` (tiktoken — exact OpenAI token counts).
+- Optional extras: `mctx[yaml]` (PyYAML - YAML sources and profiles),
+  `mctx[exact_tokens]` (tiktoken - exact OpenAI token counts).
 
 ## Typical workflow
 
@@ -41,8 +41,8 @@ Artifact.open("repo.mctx").backup_to("repo-backup.mctx")
 
 Uses the SQLite online-backup API (consistent snapshot while readers are
 active). Restore = copy the file back and run `mctx verify`. WAL files
-(`-wal`, `-shm`) do not need to be copied — a cleanly closed artifact is
-self-contained; after a crash, open the artifact once (WAL recovery
+(`-wal`, `-shm`) do not need to be copied - a cleanly closed artifact is
+self-contained, after a crash, open the artifact once (WAL recovery
 happens automatically) before backing up.
 
 ## Limits and tuning
@@ -70,10 +70,10 @@ authentication - the API itself is local-first by design.
 
 ## Operational cautions
 
-- One writer per artifact. The CLI serializes naturally; if you embed the
+- One writer per artifact. The CLI serializes naturally, if you embed the
   SDK in concurrent workers, wrap compiles in your own lock.
 - Do not place artifacts on network filesystems (WAL).
-- Artifacts contain extracted source text — treat the file with the same
+- Artifacts contain extracted source text - treat the file with the same
   confidentiality as the sources it indexes.
-- `serve` (MCP) is experimental; prefer the SDK/CLI for production paths
+- `serve` (MCP) is experimental, prefer the SDK/CLI for production paths
   until the adapter is compliance-tested.

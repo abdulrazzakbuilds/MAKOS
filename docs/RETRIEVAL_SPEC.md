@@ -11,7 +11,7 @@ budget packing → sufficiency → bundle (+ expansion handle)
 
 ## Query normalization
 
-Deterministic, no model calls: word terms (English stopwords removed — a
+Deterministic, no model calls: word terms (English stopwords removed - a
 documented ranking decision), quoted phrases preserved, camelCase/snake_case
 identifiers and path-like tokens become exact-match candidates. The FTS5
 MATCH expression phrase-quotes every term, so user input can never inject
@@ -35,11 +35,11 @@ term_coverage_weight·(matched terms / terms)` × task/source-kind affinity,
 plus bounded shape bonuses (signature > body, outlines, symbols) and graph
 terms. Defaults live in `RankingConfig` and are profile-overridable. RRF
 constant k=60 (documented). These weights are *defaults validated on the
-reference benchmark*, not claimed universal — the architecture's warning
+reference benchmark*, not claimed universal - the architecture's warning
 about hardcoded weights applies and the benchmark is the tuning evidence.
 
 Overlaps collapse: per unit, at most two complementary chunk kinds
-(signature+body, or one body+docstring) survive; a `file_outline` is dropped
+(signature+body, or one body+docstring) survive, a `file_outline` is dropped
 when its own file's chunks are already included.
 
 ## Graph expansion (bounds, all configurable)
@@ -61,18 +61,18 @@ lexical noise.
 
 ## Token packer (architecture 18)
 
-Budget applies to the **complete serialized envelope** — header, item
-headers, fences, omissions footer — counted with the active accountant and
+Budget applies to the **complete serialized envelope** - header, item
+headers, fences, omissions footer - counted with the active accountant and
 never exceeded (tested). A safety margin (default 5%) is reserved first.
 Selection:
 
-1. **mandatory**: signatures of exact-matched symbols are placed first;
+1. **mandatory**: signatures of exact-matched symbols are placed first
 2. **phase 1**: candidates ≥ 50% of the best non-exact score (core
-   relevance, uncapped);
+   relevance, uncapped)
 3. **phase 2**: candidates ≥ 10% of that base fill the remaining budget
-   under a per-source cap (default 6) for diversity;
+   under a per-source cap (default 6) for diversity
 4. an item that does not fit is skipped (greedy with skip-and-continue) and
-   reported; below-floor items are reported as low relevance; over-cap as
+   reported, below-floor items are reported as low relevance, over-cap as
    diversity-capped.
 
 Floors are relative to the best **non-exact** score so a ~100-point exact
@@ -86,7 +86,7 @@ reported with reason counts. A semantic unit is never split to make it fit
 |---|---|
 | `sufficient` | evidence found, mandatory coverage kept, no core truncation |
 | `partial` | e.g. code task with no code evidence, exact signature dropped, or core evidence truncated by budget |
-| `insufficient` | no matching evidence at all (distractor queries — the engine says "insufficient" rather than padding) |
+| `insufficient` | no matching evidence at all (distractor queries - the engine says "insufficient" rather than padding) |
 
 ## Envelope
 
@@ -100,4 +100,4 @@ title, kind, path:lines, revision suffix and retrieval reasons.
 `expand(handle, additional_budget)` re-runs retrieval for the handle's
 bound query under the caller's *current* visibility policy, returns a new
 bundle chained to the parent context id. Handles are HMAC-signed and expire
-(default 1h); they are integrity tokens, not authorization (SECURITY.md).
+(default 1h), they are integrity tokens, not authorization (SECURITY.md).

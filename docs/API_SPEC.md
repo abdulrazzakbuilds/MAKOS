@@ -6,8 +6,8 @@
 |---|---|
 | `create_workspace(name)` | create a new artifact (fails if file exists) |
 | `open(readonly=None)` | open with the spec reader algorithm |
-| `compile(roots, policy=None, extra_ignore=None, options=None)` | ingest + index (idempotent, incremental); returns `CompileReport` |
-| `refresh(roots, ...)` | alias — incremental refresh |
+| `compile(roots, policy=None, extra_ignore=None, options=None)` | ingest + index (idempotent, incremental), returns `CompileReport` |
+| `refresh(roots, ...)` | alias - incremental refresh |
 | `retrieve(query, task_type=, token_budget=, detail_level=, max_graph_hops=, visibilities=, profile=)` | budgeted context bundle |
 | `expand(handle, additional_budget)` | progressive expansion |
 | `inspect()` / `stats()` | metadata / counts+freshness+size |
@@ -16,14 +16,14 @@
 
 `ContextBundle` exposes `.status`, `.items`, `.token_accounting`,
 `.omissions`, `.coverage`, `.expand_handle`, `.to_dict()` and
-`.render()` — the exact token-counted envelope to paste into a model
-request. SDKs must never silently switch token-counting method; the
+`.render()` - the exact token-counted envelope to paste into a model
+request. SDKs must never silently switch token-counting method, the
 accounting block always names `method` and `tokenizer_id`.
 
 Retrieve options: `task_type` ∈ `general, qa, coding, debugging, review,
-sql, configuration, data`; `detail_level` ∈ `map, structure, evidence`;
+sql, configuration, data`; `detail_level` ∈ `map, structure, evidence`
 `visibilities` ⊆ `public, workspace, restricted, confidential` (default
-all — a *local* artifact trusts its reader; server deployments must set
+all - a *local* artifact trusts its reader, server deployments must set
 this from verified identity, see SECURITY.md).
 
 ## CLI
@@ -49,7 +49,7 @@ mctx serve-http [ARTIFACTS...] [--host H] [--port P] [--read-only]
 
 Exit codes: `0` success · `1` operational error · `2` usage ·
 `3` verification failed. Query results are JSON by default (the envelope
-is a field-level artifact — `--render` prints the model-ready text).
+is a field-level artifact - `--render` prints the model-ready text).
 
 ## Error contract
 
@@ -65,7 +65,7 @@ Every error carries `code`, `message`, `retryable` and optional `details`:
 
 ## Context profiles
 
-Declarative YAML/JSON (never executable — forbidden keys are rejected by
+Declarative YAML/JSON (never executable - forbidden keys are rejected by
 the validator). Fields: `profile_id`, `version`, `source_scope.include/
 exclude` (globs), `retrieval.{task_type, detail_level, exactness,
 graph.{max_hops, allowed_edges}, token_budget_default, include_tests,
@@ -77,7 +77,7 @@ See `examples/profiles/authentication-debugging.yaml`.
 
 `mctx serve-http [ARTIFACTS...] [--host H] [--port P] [--read-only]` or
 `uvicorn mctx.server:create_app --factory`. Interactive OpenAPI docs at
-`/docs`. All responses JSON; errors follow the MCTX error contract with
+`/docs`. All responses JSON, errors follow the MCTX error contract with
 mapped status codes (400/403/404-context/409/504).
 
 | Method | Endpoint | Purpose |
@@ -95,18 +95,18 @@ mapped status codes (400/403/404-context/409/504).
 | POST | `/v1/artifacts/{id}/verify` | integrity verification |
 | GET | `/v1/health` | liveness + registry size |
 
-Auth is a **deployment responsibility** (front with your gateway/IdP);
+Auth is a **deployment responsibility** (front with your gateway/IdP)
 `--read-only` (the Docker default) disables write endpoints. One writer
-per artifact (serialized compiles); concurrent reads (WAL).
+per artifact (serialized compiles), concurrent reads (WAL).
 
 ## MCP server (experimental)
 
 JSON-RPC 2.0 over stdio: `initialize`, `tools/list`, `tools/call`, `ping`.
 Tools: `mctx_inspect`, `mctx_search` (titles/paths only, no large
 payloads), `mctx_retrieve` (budgeted bundle + envelope), `mctx_expand`,
-`mctx_read_source` (exact stored chunk by id), and `mctx_refresh` — a
+`mctx_read_source` (exact stored chunk by id), and `mctx_refresh` - a
 separately-permissioned write tool present ONLY when the server starts
 with `--allow-refresh`. Tool failures return `isError` results with the
 structured error payload, not JSON-RPC errors, so agents can see the
 reason. Deletion and egress control are never model-callable. Status:
-experimental subset — see ADR-008.
+experimental subset - see ADR-008.

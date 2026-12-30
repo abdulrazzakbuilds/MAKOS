@@ -15,12 +15,12 @@ rotating HMAC key.
 The `validateAccessToken` function in `src/auth/token.ts` performs three
 checks in order:
 
-1. structural parse of the three JWT segments (malformed otherwise);
+1. structural parse of the three JWT segments (malformed otherwise)
 2. HMAC-SHA256 signature verification against the current key version
-   (`bad_signature` on mismatch);
+   (`bad_signature` on mismatch)
 3. issuer and expiry claim checks (`bad_issuer`, `expired`).
 
-Validation never throws for invalid tokens; it returns a structured
+Validation never throws for invalid tokens, it returns a structured
 `ValidationResult`. Signature comparison uses `timingSafeEqual` to avoid
 timing oracles.
 
@@ -28,19 +28,19 @@ timing oracles.
 
 Signing keys rotate every 30 days (`KEY_ROTATION_DAYS` in
 `src/config/constants.ts`). During rotation both the current and previous
-key version validate; after the overlap window only the new key remains.
+key version validate, after the overlap window only the new key remains.
 
 ## Refresh flow
 
 Clients call `refreshAccessToken` with a refresh token. Refresh tokens are
 single-use, expire after 14 days, and revocation is immediate. When a
-refresh token is expired or revoked the call throws; clients must
+refresh token is expired or revoked the call throws, clients must
 re-authenticate.
 
 ## Session policy
 
 The Python session layer (`src/auth/session.py`) binds sessions to tokens.
-Sessions are revoked server-side with `revoke_session`; a revoked session
+Sessions are revoked server-side with `revoke_session`, a revoked session
 fails validation even if its access token is still unexpired. Session TTL
 is 3600 seconds by default.
 

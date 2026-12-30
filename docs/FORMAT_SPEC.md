@@ -1,7 +1,7 @@
-# MCTX `.mctx` Format Specification — v1.0.0
+# MCTX `.mctx` Format Specification - v1.0.0
 
 Status: **implemented** by `mctx` 0.1.0 (reference compiler). This document
-describes the format as built; the original engineering baseline
+describes the format as built, the original engineering baseline
 (`MCTX_PRD_and_System_Architecture_v1.0.md`) remains the normative design
 source for anything not contradicted here.
 
@@ -10,7 +10,7 @@ source for anything not contradicted here.
 A `.mctx` file is a **standard SQLite database file** (not a ZIP, not JSON).
 
 - `PRAGMA application_id = 1296258136` (ASCII `MCTX`, `0x4D435458`)
-- `PRAGMA user_version = 10000` (schema `1.0.0`; encoding
+- `PRAGMA user_version = 10000` (schema `1.0.0`, encoding
   `major*10000 + minor*100 + patch`)
 - `PRAGMA journal_mode = WAL` (set at creation)
 - All compiler writes occur inside one `BEGIN IMMEDIATE` transaction that
@@ -20,7 +20,7 @@ Reader algorithm (implemented in `mctx/artifact.py`):
 
 1. Open read-only unless a write was explicitly requested.
 2. Verify SQLite header and `application_id` → `MCTX_INVALID_ARTIFACT`.
-3. Read `user_version`; reject unsupported major versions →
+3. Read `user_version`, reject unsupported major versions →
    `MCTX_UNSUPPORTED_FORMAT_VERSION`.
 4. Verify required tables and FTS5 usability.
 5. Never migrate during read-only open.
@@ -28,7 +28,7 @@ Reader algorithm (implemented in `mctx/artifact.py`):
 ## 2. Artifact modes
 
 - **`workspace-index`** (default, only mode in v0.1): extracted text,
-  structure, locators, hashes and indexes are stored; original files stay in
+  structure, locators, hashes and indexes are stored, original files stay in
   place. `source_blobs` exists in the schema for the future
   `portable-bundle` mode (opt-in source embedding) but the compiler does not
   populate it in v0.1.
@@ -63,7 +63,7 @@ Tables (see `src/mctx/schema.py` for the normative DDL with CHECKs and
 indexes):
 
 - **Identity**: `workspaces`, `sources` (logical source, visibility label,
-  tombstone `deleted_at`), `source_revisions` (immutable; unique on
+  tombstone `deleted_at`), `source_revisions` (immutable, unique on
   `(source_id, content_sha256, extractor_id, extractor_version,
   config_fingerprint)`), `source_blobs`.
 - **Evidence**: `extraction_runs`, `units` (semantic/structural units,
@@ -89,7 +89,7 @@ chunk_id           = uuid5(NS, "chunk:" + sha256(revision_id, extractor_id,
 generation_id      = uuid5(NS, "generation:" + artifact_id + member_fp + seq)
 ```
 
-NS = `8f14e45f-ceea-4b6b-9a1b-2b0a6a5d3f11` (frozen; changing it is a
+NS = `8f14e45f-ceea-4b6b-9a1b-2b0a6a5d3f11` (frozen, changing it is a
 format-level breaking change). Determinism makes re-ingestion idempotent and
 is covered by tests.
 
@@ -98,7 +98,7 @@ is covered by tests.
 Structured, kind-specific (`src/mctx/locator.py`): `file`, `text_range`,
 `document_section` (with `heading_path`), `code_symbol`, `json_path`,
 `yaml_path`, `toml_path`, `csv_range`. Every locator is validated on
-creation; chunk array indexes are never used as identity.
+creation, chunk array indexes are never used as identity.
 
 ## 6. Generations (atomicity model)
 
@@ -106,16 +106,16 @@ An *index generation* is an immutable snapshot: `generation_members` maps
 each source to the revision visible in that generation. Compilation:
 
 1. Discover → gate → fingerprint → extract → validate IR (all outside the
-   write transaction; per-file failures are contained and reported).
+   write transaction, per-file failures are contained and reported).
 2. One `BEGIN IMMEDIATE` transaction: persist new revisions/units/chunks/
    symbols/facts/edges + FTS rows, tombstone deletions, insert the new
    generation + members, run integrity validation (member counts, FTS
    coverage, FK check, orphan check), retire the previous generation, update
    `active_generation_id` and meta counts, append an audit event, COMMIT.
 
-A crash or exception at any point rolls back everything; readers never see a
+A crash or exception at any point rolls back everything, readers never see a
 half-built index (verified by failure-injection tests). Unchanged-content
-recompiles reuse existing revisions; a no-change compile does not create a
+recompiles reuse existing revisions, a no-change compile does not create a
 generation at all.
 
 **FTS mapping**: `fts_chunks` rows use the owning `chunks.rowid` as their
@@ -126,7 +126,7 @@ FTS rowid, so index maintenance is an O(1) integer operation and
 `title` and `qualified_name` columns store the exact text followed by a
 copy with `[_\-.:]+` separators replaced by spaces. FTS5's unicode61
 tokenizer treats `key_rotation_days` as one token, which makes the words
-inside compound identifiers unsearchable; the shadow copy lets BM25 match
+inside compound identifiers unsearchable, the shadow copy lets BM25 match
 them while exact-phrase matching on the original is unchanged. The
 relational `chunks.text_content` always stores the exact evidence text.
 
@@ -145,7 +145,7 @@ Checks: application id, schema version, `PRAGMA integrity_check`,
 `PRAGMA foreign_key_check`, active generation validity, member-revision
 existence, FTS coverage vs. chunks, metadata counts vs. actual counts, and
 (deep mode) sampled chunk-hash recomputation and locator validation. Exit
-code 3 on failure; full JSON report either way.
+code 3 on failure, full JSON report either way.
 
 ## 9. Concurrency and retention
 
